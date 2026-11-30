@@ -11,6 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Locate the Gradle project (wherever settings.gradle.kts was uploaded)
+        id: p
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path '*/node_modules/*' | head -1)
+          test -n "$f" || { echo "settings.gradle.kts not found in the repository"; exit 1; }
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: Accept Android SDK licenses (the SDK is preinstalled on the runner)
@@ -19,11 +25,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
       - name: Core unit tests (pure Kotlin)
+        working-directory: ${{ steps.p.outputs.dir }}
         run: gradle :core:test --no-daemon
       - name: Debug APK
+        working-directory: ${{ steps.p.outputs.dir }}
         run: gradle :app:assembleDebug --no-daemon
       - name: Release bundle (only when a server URL is given)
         if: ${{ inputs.server_url != '' }}
+        working-directory: ${{ steps.p.outputs.dir }}
         run: |
           sed -i "s#https://folio.example.com#${{ inputs.server_url }}#" app/build.gradle.kts
           gradle :app:bundleRelease --no-daemon
@@ -31,6 +40,6 @@ jobs:
         with:
           name: alablaq-android
           path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/bundle/release/*.aab
+            ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+            ${{ steps.p.outputs.dir }}/app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
