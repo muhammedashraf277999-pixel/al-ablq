@@ -29,11 +29,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var lockEnabled: Boolean get() = prefs.getBoolean("lock", true); set(v) { prefs.edit().putBoolean("lock", v).apply() }
     var clock24: Boolean get() = prefs.getBoolean("clock24", true); set(v) { prefs.edit().putBoolean("clock24", v).apply() }
 
+    // The screen is chosen from what is stored on the phone, so the app opens at once; the server version check runs afterwards and never blocks start-up.
     init { viewModelScope.launch {
+        val signed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.signedIn }
+        if (!signed) _gate.value = Gate.SignedOut else { _gate.value = if (lockEnabled) Gate.Locked else Gate.SignedIn; if (!lockEnabled) refresh() }
         val cfg = runCatching { api.appConfig() }.getOrNull()
         val min = cfg?.get("minAppVersion")?.toString()?.toIntOrNull() ?: 1
-        if (min > BuildConfig.VERSION_CODE) { _error.value = R.string.err_update; _gate.value = Gate.SignedOut; return@launch }
-        if (!api.signedIn) _gate.value = Gate.SignedOut else { _gate.value = if (lockEnabled) Gate.Locked else Gate.SignedIn; if (!lockEnabled) refresh() }
+        if (min > BuildConfig.VERSION_CODE) { _error.value = R.string.err_update; _gate.value = Gate.SignedOut }
     } }
 
     fun clearError() { _error.value = null }; fun clearMessage() { _message.value = null }

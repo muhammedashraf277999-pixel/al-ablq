@@ -19,6 +19,12 @@ android {
     }
     buildTypes {
         debug { buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:3000\""); buildConfigField("Boolean", "ALLOW_INSECURE", "true"); applicationIdSuffix = ".debug" }
+        // Fast installable test build: not debuggable (so it starts and runs like a real release), signed with the debug key, http allowed for a LAN server.
+        create("preview") {
+            initWith(getByName("release")); isMinifyEnabled = false; isShrinkResources = false; isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release"; applicationIdSuffix = ".preview"
+            buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:3000\""); buildConfigField("Boolean", "ALLOW_INSECURE", "true")
+        }
         release {
             isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

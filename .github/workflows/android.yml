@@ -31,9 +31,9 @@ jobs:
         if: ${{ inputs.server_url != '' }}
         working-directory: ${{ steps.p.outputs.dir }}
         run: sed -i "s#https://folio.example.com#${{ inputs.server_url }}#; s#http://10.0.2.2:3000#${{ inputs.server_url }}#" app/build.gradle.kts
-      - name: Debug APK
+      - name: Fast test APK (release-like, not debuggable)
         working-directory: ${{ steps.p.outputs.dir }}
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assemblePreview --no-daemon
       - name: Release bundle (only when a server URL is given)
         if: ${{ inputs.server_url != '' }}
         working-directory: ${{ steps.p.outputs.dir }}
@@ -43,12 +43,12 @@ jobs:
         with:
           name: alablaq-android
           path: |
-            ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+            ${{ steps.p.outputs.dir }}/app/build/outputs/apk/preview/*.apk
             ${{ steps.p.outputs.dir }}/app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
       - name: Publish the APK as a GitHub Release (download it from the Releases page, even on a phone)
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          apk=$(ls ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk | head -1)
-          cp "$apk" alablaq-debug.apk
-          gh release create "build-${{ github.run_number }}" alablaq-debug.apk --title "Alablaq Android build ${{ github.run_number }}" --notes "Debug APK built from ${{ github.sha }}" --latest
+          apk=$(ls ${{ steps.p.outputs.dir }}/app/build/outputs/apk/preview/*.apk | head -1)
+          cp "$apk" alablaq.apk
+          gh release create "build-${{ github.run_number }}" alablaq.apk --title "Alablaq Android build ${{ github.run_number }}" --notes "APK built from ${{ github.sha }}" --latest
