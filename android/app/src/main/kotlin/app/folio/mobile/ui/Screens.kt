@@ -71,18 +71,19 @@ import java.time.format.DateTimeFormatter
 }
 
 @Composable fun LoginScreen(vm: AppViewModel) {
-    var tenant by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
+    var server by remember { mutableStateOf(vm.serverUrl) }; var tenant by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
     val busy by vm.busy.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.app_name), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); Spacer(Modifier.height(24.dp))
         GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+            OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.company_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
             OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             OutlinedTextField(pw, { pw = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             OutlinedTextField(code, { code = it.take(if (recovery) 40 else 6) }, label = { Text(stringResource(if (recovery) R.string.recovery else R.string.totp)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword))
             TextButton(onClick = { recovery = !recovery; code = "" }) { Text(stringResource(R.string.recovery)) }
             err?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { vm.login(tenant, email, pw, code, recovery) }, enabled = !busy && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(onClick = { if (vm.setServer(server)) vm.login(tenant, email, pw, code, recovery) }, enabled = !busy && server.isNotBlank() && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.sign_in))
             }
         }

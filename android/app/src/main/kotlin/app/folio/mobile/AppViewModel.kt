@@ -15,7 +15,9 @@ import java.time.LocalDate
 enum class Gate { Loading, SignedOut, Locked, SignedIn }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val api = (app as FolioApp).api
+    private val api get() = (getApplication<Application>() as FolioApp).api
+    val serverUrl: String get() = (getApplication<Application>() as FolioApp).serverUrl
+    fun setServer(raw: String): Boolean { val ok = (getApplication<Application>() as FolioApp).setServer(raw); if (!ok) _error.value = R.string.err_server; return ok }
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _gate = MutableStateFlow(Gate.Loading); val gate: StateFlow<Gate> = _gate.asStateFlow()
     private val _busy = MutableStateFlow(false); val busy = _busy.asStateFlow()

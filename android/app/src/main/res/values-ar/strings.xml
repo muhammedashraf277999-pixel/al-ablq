@@ -14,6 +14,7 @@
     <string name="sign_out">تسجيل الخروج</string><string name="delete_account">حذف حسابي</string><string name="delete_hint">يتوقف دخولك فوراً وتُمحى بياناتك الشخصية. يبقى ما سجّلته من عمل باسم «مستخدم محذوف». لا يمكن التراجع.</string>
     <string name="privacy_policy">سياسة الخصوصية</string><string name="unlock">فتح</string><string name="locked_title">الأبلق مقفل</string>
     <string name="owner_cannot_delete">مالك الشركة لا يحذف حسابه من هنا. راسل الدعم لإغلاق الشركة.</string>
+    <string name="server_address">عنوان الخادم</string><string name="err_server">أدخل عنوان خادم صحيحًا (https://…).</string>
     <string name="err_generic">حدث خطأ. حاول مرة أخرى.</string><string name="err_network">لا يوجد اتصال. تحقق من الإنترنت وحاول مجدداً.</string><string name="err_credentials">رمز الشركة أو البريد أو كلمة المرور أو الرمز غير صحيح.</string>
     <string name="err_totp">أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.</string><string name="err_pending">حسابك بانتظار الموافقة.</string><string name="err_license">اشتراك شركتك غير فعّال. تواصل مع المسؤول.</string>
     <string name="err_outside">أنت خارج نطاق العمل.</string><string name="err_location">الموقع مطلوب لتسجيل الحضور.</string><string name="err_update">يرجى تحديث التطبيق للمتابعة.</string>
