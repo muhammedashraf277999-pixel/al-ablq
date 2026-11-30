@@ -15,6 +15,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
@@ -31,6 +34,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val offline = OfflineStore(app); private val pinStore = PinStore(app)
     /** false while the server cannot be reached: the screens then show the last data seen and changes are queued. */
     val online = MutableStateFlow(true); val pending = MutableStateFlow(offline.outbox().size)
+    /** true while the cloud is unreachable but the office computer answers on the local network; [lanEntries] are everyone's time entries it holds. */
+    val lan = MutableStateFlow(false); val lanEntries = MutableStateFlow<List<LanTime>>(emptyList())
     val hasPin: Boolean get() = pinStore.isSet
     fun setPin(pin: String) { pinStore.set(pin); prefs.edit().putBoolean("lock", true).apply() }
     fun clearPin() = pinStore.clear()
@@ -74,7 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         "LICENSE_LOCKED", "LICENSE_READ_ONLY", "TENANT_SUSPENDED" -> R.string.err_license; "OUTSIDE_WORK_AREA" -> R.string.err_outside; "LOCATION_REQUIRED", "LOW_ACCURACY" -> R.string.err_location
         "OWNER_CANNOT_DELETE" -> R.string.owner_cannot_delete; "SWITCH_NEEDS_2FA" -> R.string.err_switch_2fa; else -> R.string.err_generic }
 
-    private fun wipe() { companies.value = emptyList(); needCode.value = null; workspace.value = null; canFinance.value = false; finance.value = emptyList(); receivables.value = emptyMap(); quotes.value = emptyList(); dashboard.value = null; projects.value = emptyList(); tasks.value = emptyList(); attendance.value = null; user.value = null; _gate.value = Gate.SignedOut }
+    private fun wipe() { offline.clearLan(); lan.value = false; lanEntries.value = emptyList(); companies.value = emptyList(); needCode.value = null; workspace.value = null; canFinance.value = false; finance.value = emptyList(); receivables.value = emptyMap(); quotes.value = emptyList(); dashboard.value = null; projects.value = emptyList(); tasks.value = emptyList(); attendance.value = null; user.value = null; _gate.value = Gate.SignedOut }
 
     // "Remember me" keeps only the company code and e-mail on this phone for the next sign-in. The password is never stored.
     val rememberMe: Boolean get() = prefs.getBoolean("remember", true)
@@ -94,6 +99,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         pending.value = offline.outbox().size; if (rejected > 0) _error.value = R.string.err_queue_rejected
     }
+    private fun timeOp(op: OutOp) = buildJsonObject {
+        put("opId", op.opId); put("entity", "time_entry"); put("op", "create"); put("id", op.id)
+        put("data", buildJsonObject { put("projectId", op.a); put("workDate", op.date); put("minutes", op.minutes); if (op.note.isNotBlank()) put("note", op.note) })
+    }
+    /** While the cloud works: remember where the office computer is and keep a fresh pass for it (the pass lasts 8 hours, so it must be renewed). */
+    private suspend fun refreshLanGrant() {
+        val n = api.lanNodes().firstOrNull() ?: run { offline.clearLan(); return }
+        val cur = offline.loadLan()
+        if (cur == null || cur.first != n || cur.second.expiresAtMs - System.currentTimeMillis() < 4 * 3_600_000L) offline.saveLan(n, api.lanGrant(n.id))
+    }
+    /** Cloud unreachable: use the office computer on the local network if it answers. Time entries made meanwhile go to it (it forwards them to the cloud, once); projects and colleagues' entries are read from it. */
+    private suspend fun tryLan(): Boolean {
+        val (node, g) = offline.loadLan() ?: run { lan.value = false; return false }
+        if (g.expiresAtMs <= System.currentTimeMillis()) { lan.value = false; return false }
+        val c = LanClient(node, g.grant)
+        try {
+            if (!c.health()) { lan.value = false; return false }
+            val me = user.value?.id; val mine = offline.outbox().filter { it.uid == me && it.kind == "time" }; var rejected = 0
+            if (mine.isNotEmpty()) for (r in c.sync(mine.map(::timeOp))) {
+                val id = r["opId"]?.jsonPrimitive?.contentOrNull; val st = r["status"]?.jsonPrimitive?.contentOrNull; val op = mine.firstOrNull { it.opId == id } ?: continue
+                if (st == "QUEUED" || st == "APPLIED") offline.remove(op.id) else if (r["error"]?.jsonObject?.get("code")?.jsonPrimitive?.contentOrNull != "GRANT_INVALID") { offline.remove(op.id); rejected++ }
+            }
+            pending.value = offline.outbox().size; if (rejected > 0) _error.value = R.string.err_queue_rejected
+            val ch = c.changes(); if (ch.projects.isNotEmpty()) projects.value = ch.projects; lanEntries.value = ch.timeEntries; lan.value = true; return true
+        } catch (e: IOException) { lan.value = false } catch (e: ApiException) { lan.value = false }
+        return false
+    }
     private fun showCache(c: Cache) { if (user.value == null) user.value = c.user; dashboard.value = c.dashboard; projects.value = c.projects; tasks.value = c.tasks }
     fun refresh() = run {
         try {
@@ -102,13 +134,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dashboard.value = api.dashboard(); tasks.value = api.tasks(); projects.value = api.projects(); attendance.value = api.attendance()
             companies.value = api.companies(); workspace.value = api.workspace(); canFinance.value = api.canSeeFinance()
             if (canFinance.value) { val d = LocalDate.now(); finance.value = api.financeSummary(d.withDayOfMonth(1).toString(), d.withDayOfMonth(d.lengthOfMonth()).toString()); receivables.value = api.receivables(); quotes.value = api.quotes() }
-            online.value = true; offline.saveCache(Cache(dashboard.value, projects.value, tasks.value, user.value))
-        } catch (e: IOException) { online.value = false; offline.loadCache()?.let { showCache(it) } }   // server unreachable: show what was last seen, no error popup
+            online.value = true; lan.value = false; offline.saveCache(Cache(dashboard.value, projects.value, tasks.value, user.value))
+            runCatching { refreshLanGrant() }
+        } catch (e: IOException) { online.value = false; offline.loadCache()?.let { showCache(it) }; tryLan() }   // server unreachable: show what was last seen, no error popup
     }
     fun logTime(projectId: String, minutes: Int, note: String) = run {
         val op = OutOp(uuidV7(), uuidV7(), user.value?.id ?: "", "time", projectId, minutes, LocalDate.now().toString(), note)
         try { api.logTime(projectId, minutes, op.date, note, op.opId, op.id); _message.value = R.string.saved; dashboard.value = api.dashboard() }
-        catch (e: IOException) { offline.enqueue(op); pending.value = offline.outbox().size; online.value = false; _message.value = R.string.saved_offline }
+        catch (e: IOException) { offline.enqueue(op); pending.value = offline.outbox().size; online.value = false; _message.value = if (tryLan()) R.string.saved_lan else R.string.saved_offline }
     }
     fun completeTask(id: String) = run {
         try { api.completeTask(id); tasks.value = api.tasks(); dashboard.value = api.dashboard() }

@@ -109,6 +109,9 @@ class FolioApi(
     /** Firebase token of this phone (see push/README.md). Registered after sign-in, removed before sign-out. */
     suspend fun registerPushToken(token: String) { call("POST", "/me/push-token", buildJsonObject { put("token", token) }) }
     suspend fun unregisterPushToken(token: String) { call("DELETE", "/me/push-token", buildJsonObject { put("token", token) }) }
+    // ---------- office computer (Master Node) ----------
+    suspend fun lanNodes(): List<LanNode> = call("GET", "/lan/nodes")["nodes"]?.jsonArray.orEmpty().map { it.jsonObject }.map { LanNode(it.str("id"), it.str("name"), it.str("url"), it.str("certSha256")) }
+    suspend fun lanGrant(nodeId: String): LanGrant { val r = call("POST", "/auth/lan-grant", buildJsonObject { put("nodeId", nodeId) }); return LanGrant(r.str("grant"), java.time.Instant.parse(r.str("expiresAt")).toEpochMilli()) }
     suspend fun appConfig(): Json = raw("GET", "/public/app-config", null, auth = false)
 
     private fun geoBody(f: GeoFix?) = buildJsonObject { if (f != null) put("location", buildJsonObject { put("lat", f.lat); put("lng", f.lng); put("accuracyM", f.accuracyM) }) }

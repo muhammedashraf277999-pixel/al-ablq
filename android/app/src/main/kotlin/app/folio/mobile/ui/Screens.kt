@@ -125,10 +125,10 @@ private enum class Tab(val label: Int, val icon: ImageVector) { Home(R.string.ho
     Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snack) }, bottomBar = {
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) { Tab.values().filter { it != Tab.Finance || canFin }.forEach { t -> NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) }) } }
     }) { pad -> Column(Modifier.padding(pad).fillMaxSize()) {
-        val on by vm.online.collectAsStateWithLifecycle(); val pend by vm.pending.collectAsStateWithLifecycle()
+        val on by vm.online.collectAsStateWithLifecycle(); val pend by vm.pending.collectAsStateWithLifecycle(); val inLan by vm.lan.collectAsStateWithLifecycle()
         AnimatedVisibility(!on || pend > 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Surface(Modifier.fillMaxWidth().statusBarsPadding(), color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)) {
-                Text((if (!on) stringResource(R.string.offline_banner) else "") + (if (pend > 0) (if (!on) " · " else "") + stringResource(R.string.pending_changes, pend) else ""), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Surface(Modifier.fillMaxWidth().statusBarsPadding(), color = (if (inLan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary).copy(alpha = 0.18f)) {
+                Text((if (!on) stringResource(if (inLan) R.string.lan_banner else R.string.offline_banner) else "") + (if (pend > 0) (if (!on) " · " else "") + stringResource(R.string.pending_changes, pend) else ""), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         PinSuggest(vm)
@@ -150,6 +150,7 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
             Text(stringResource(greet), color = MaterialTheme.colorScheme.onSurface.copy(0.7f)); Text(u?.fullName?.substringBefore(' ') ?: "", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             LiveClock(vm.clock24)
         } }
+        item { LanCard(vm) }
         item { val w by vm.workspace.collectAsStateWithLifecycle(); w?.let { WorkspaceCard(it) } }
         item { Text(stringResource(R.string.today), fontWeight = FontWeight.SemiBold, fontSize = 18.sp) }
         item { Row(Modifier.appear(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -158,6 +159,17 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
             Stat(Modifier.weight(1f), stringResource(R.string.open_tasks), tasks.size.toString(), false)
         } }
         items(tasks.take(5)) { t -> GlassCard(Modifier.fillMaxWidth()) { Text(t["title"]?.jsonPrimitive?.contentOrNull ?: "", fontWeight = FontWeight.Medium); t["due"]?.jsonPrimitive?.contentOrNull?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.6f)) } } }
+    }
+}
+
+/** Shown only while the cloud is unreachable but the office computer answers: what colleagues on the same network logged today. */
+@Composable fun LanCard(vm: AppViewModel) {
+    val on by vm.lan.collectAsStateWithLifecycle(); val rows by vm.lanEntries.collectAsStateWithLifecycle(); val me by vm.user.collectAsStateWithLifecycle()
+    if (!on) return
+    val today = LocalDate.now().toString(); val others = rows.filter { it.workDate == today && it.userId != me?.id }
+    GlassCard(Modifier.fillMaxWidth().appear(1)) {
+        Text(stringResource(R.string.lan_title), fontWeight = FontWeight.SemiBold); Text(stringResource(R.string.lan_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.7f))
+        Text(stringResource(R.string.lan_today, others.size, others.sumOf { it.minutes } / 60.0), fontSize = 16.sp)
     }
 }
 

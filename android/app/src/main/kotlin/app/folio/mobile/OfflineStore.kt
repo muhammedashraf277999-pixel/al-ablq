@@ -1,6 +1,8 @@
 package app.folio.mobile
 
 import android.content.Context
+import app.folio.core.LanGrant
+import app.folio.core.LanNode
 import app.folio.core.Project
 import app.folio.core.TaskItem
 import app.folio.core.User
@@ -44,4 +46,9 @@ class OfflineStore(context: Context) {
     @Synchronized fun enqueue(op: OutOp) { save((outbox() + op).takeLast(200)) }
     @Synchronized fun remove(id: String) { save(outbox().filter { it.id != id }) }
     fun clearCache() = box.put("cache", null)
+
+    /** Where the office computer is and the pass (valid 8 h) to use it, fetched while the cloud works so it is ready when the cloud is not. */
+    fun saveLan(n: LanNode, g: LanGrant) = box.put("lan", JSONObject().put("i", n.id).put("n", n.name).put("u", n.url).put("c", n.certSha256).put("g", g.grant).put("e", g.expiresAtMs).toString())
+    fun loadLan(): Pair<LanNode, LanGrant>? = runCatching { JSONObject(box.get("lan") ?: return null).let { LanNode(it.getString("i"), it.getString("n"), it.getString("u"), it.getString("c")) to LanGrant(it.getString("g"), it.getLong("e")) } }.getOrNull()
+    fun clearLan() = box.put("lan", null)
 }
