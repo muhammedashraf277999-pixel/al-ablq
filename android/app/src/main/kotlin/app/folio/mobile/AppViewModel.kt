@@ -54,10 +54,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun wipe() { companies.value = emptyList(); needCode.value = null; workspace.value = null; canFinance.value = false; finance.value = emptyList(); receivables.value = emptyMap(); quotes.value = emptyList(); dashboard.value = null; projects.value = emptyList(); tasks.value = emptyList(); attendance.value = null; user.value = null; _gate.value = Gate.SignedOut }
 
-    fun login(tenant: String, email: String, password: String, totp: String, recovery: Boolean) = run {
+    // "Remember me" keeps only the company code and e-mail on this phone for the next sign-in. The password is never stored.
+    val rememberMe: Boolean get() = prefs.getBoolean("remember", true)
+    val savedTenant: String get() = if (rememberMe) prefs.getString("r_tenant", "") ?: "" else ""
+    val savedEmail: String get() = if (rememberMe) prefs.getString("r_email", "") ?: "" else ""
+    private fun saveLogin(tenant: String, email: String, remember: Boolean) = prefs.edit().putBoolean("remember", remember).apply { if (remember) { putString("r_tenant", tenant.trim().lowercase()); putString("r_email", email.trim().lowercase()) } else { remove("r_tenant"); remove("r_email") } }.apply()
+    fun login(tenant: String, email: String, password: String, totp: String, recovery: Boolean, remember: Boolean) = run {
         val r = api.login(tenant, email, password, if (recovery) null else totp, if (recovery) totp else null); user.value = r.user
         if (r.scope != "full") { api.logout(); _error.value = R.string.err_totp; return@run }
-        _gate.value = Gate.SignedIn; refresh()
+        saveLogin(tenant, email, remember); _gate.value = Gate.SignedIn; refresh()
     }
     fun refresh() = run {
         dashboard.value = api.dashboard(); tasks.value = api.tasks(); projects.value = api.projects(); attendance.value = api.attendance()

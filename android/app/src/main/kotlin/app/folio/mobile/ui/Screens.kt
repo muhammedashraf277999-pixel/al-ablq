@@ -74,7 +74,7 @@ import java.time.format.DateTimeFormatter
 }
 
 @Composable fun LoginScreen(vm: AppViewModel) {
-    var server by remember { mutableStateOf(vm.serverUrl) }; var tenant by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
+    var server by remember { mutableStateOf(vm.serverUrl) }; var tenant by remember { mutableStateOf(vm.savedTenant) }; var email by remember { mutableStateOf(vm.savedEmail) }; var remMe by remember { mutableStateOf(vm.rememberMe) }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
     val busy by vm.busy.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val ctx = LocalContext.current
     // The code only pre-fills the server and company; the password is still typed here, and the server address stays visible so it can be checked.
     val scan = { GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
@@ -88,9 +88,10 @@ import java.time.format.DateTimeFormatter
             OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             OutlinedTextField(pw, { pw = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             OutlinedTextField(code, { code = it.take(if (recovery) 40 else 6) }, label = { Text(stringResource(if (recovery) R.string.recovery else R.string.totp)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword))
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(remMe, { remMe = it }); Text(stringResource(R.string.remember_me)) }
             TextButton(onClick = { recovery = !recovery; code = "" }) { Text(stringResource(R.string.recovery)) }
             err?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { if (vm.setServer(server)) vm.login(tenant, email, pw, code, recovery) }, enabled = !busy && server.isNotBlank() && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(onClick = { if (vm.setServer(server)) vm.login(tenant, email, pw, code, recovery, remMe) }, enabled = !busy && server.isNotBlank() && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.sign_in))
             }
         }
