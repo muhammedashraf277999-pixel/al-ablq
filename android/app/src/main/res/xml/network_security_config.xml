@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release: HTTPS only, system CAs only (user-installed CAs are NOT trusted, which blocks most proxy interception).
+     Certificate pinning: after you have your final domain, add a <pin-set> with the SHA-256 of your server's public key AND a backup key, e.g.
+       <domain-config><domain includeSubdomains="true">folio.example.com</domain><pin-set expiration="2027-12-31">
+         <pin digest="SHA-256">BASE64_OF_CURRENT_KEY=</pin><pin digest="SHA-256">BASE64_OF_BACKUP_KEY=</pin></pin-set></domain-config>
+     Ship the backup pin BEFORE you need it, or a certificate change locks every installed app out until it is updated. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system" /></trust-anchors></base-config>
+</network-security-config>

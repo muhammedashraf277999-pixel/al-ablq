@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">الأبلق</string>
+    <string name="sign_in">تسجيل الدخول</string><string name="company_code">رمز الشركة</string><string name="email">البريد الإلكتروني</string><string name="password">كلمة المرور</string>
+    <string name="totp">رمز المصادقة (6 أرقام)</string><string name="recovery">استخدم رمز استرداد بدلاً منه</string>
+    <string name="home">الرئيسية</string><string name="projects">المشاريع</string><string name="attendance">الحضور</string><string name="tasks">المهام</string><string name="more">المزيد</string>
+    <string name="good_morning">صباح الخير</string><string name="good_afternoon">مساء الخير</string><string name="good_evening">مساء النور</string>
+    <string name="today">ملخص اليوم</string><string name="tasks_due">مهام اليوم</string><string name="hours_today">ساعاتي اليوم</string><string name="open_tasks">المهام المفتوحة</string>
+    <string name="log_time">تسجيل وقت</string><string name="minutes">الدقائق</string><string name="note">ملاحظة (اختياري)</string><string name="save">حفظ</string><string name="saved">تم الحفظ</string><string name="cancel">إلغاء</string>
+    <string name="clock_in">تسجيل حضور</string><string name="clock_out">تسجيل انصراف</string><string name="clocked_in_since">حاضر منذ %1$s</string><string name="not_clocked_in">لم تسجّل حضورك بعد</string>
+    <string name="location_rationale">تتطلب شركتك موقعك للتأكد من وجودك في مكان العمل. يُقرأ مرة واحدة فقط عند الضغط على تسجيل الحضور أو الانصراف، ولا يُقرأ في الخلفية أبداً.</string>
+    <string name="grant_location">السماح بالموقع</string>
+    <string name="settings">الإعدادات</string><string name="app_lock">قفل التطبيق بالبصمة أو الوجه أو قفل الشاشة</string><string name="clock_24">ساعة 24</string>
+    <string name="sign_out">تسجيل الخروج</string><string name="delete_account">حذف حسابي</string><string name="delete_hint">يتوقف دخولك فوراً وتُمحى بياناتك الشخصية. يبقى ما سجّلته من عمل باسم «مستخدم محذوف». لا يمكن التراجع.</string>
+    <string name="privacy_policy">سياسة الخصوصية</string><string name="unlock">فتح</string><string name="locked_title">الأبلق مقفل</string>
+    <string name="owner_cannot_delete">مالك الشركة لا يحذف حسابه من هنا. راسل الدعم لإغلاق الشركة.</string>
+    <string name="err_generic">حدث خطأ. حاول مرة أخرى.</string><string name="err_network">لا يوجد اتصال. تحقق من الإنترنت وحاول مجدداً.</string><string name="err_credentials">رمز الشركة أو البريد أو كلمة المرور أو الرمز غير صحيح.</string>
+    <string name="err_totp">أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.</string><string name="err_pending">حسابك بانتظار الموافقة.</string><string name="err_license">اشتراك شركتك غير فعّال. تواصل مع المسؤول.</string>
+    <string name="err_outside">أنت خارج نطاق العمل.</string><string name="err_location">الموقع مطلوب لتسجيل الحضور.</string><string name="err_update">يرجى تحديث التطبيق للمتابعة.</string>
+    <string name="empty_tasks">لا مهام مفتوحة. يوم هادئ!</string><string name="empty_projects">لا مشاريع بعد.</string><string name="project">المشروع</string>
+    <string name="finance">المالية</string>
+    <string name="this_month">هذا الشهر</string>
+    <string name="net_profit">صافي الربح</string>
+    <string name="revenue">الإيراد</string>
+    <string name="expenses">المصروفات</string>
+    <string name="receivables">المستحق لك</string>
+    <string name="quotes">عروض الأسعار</string>
+    <string name="maintenance">وضع الصيانة: التعديل متوقف مؤقتاً.</string>
+    <string name="seats">مقاعد</string>
+    <string name="days_left">يوم متبقٍ</string>
+    <string name="switch_company">تبديل الشركة</string>
+    <string name="current_company">الحالية</string>
+    <string name="switch_btn">تبديل</string>
+    <string name="err_switch_2fa">فعّل المصادقة الثنائية في هذا الحساب أولاً: حساب الشركة الأخرى محميّ بها.</string>
+</resources>

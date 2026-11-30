@@ -1,0 +1,48 @@
+plugins {
+    id("com.android.application") version "8.11.1"
+    kotlin("android") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+}
+
+android {
+    namespace = "app.folio.mobile"
+    compileSdk = 36                       // Google Play requires targeting a recent API level: check the current requirement in Play Console before each release
+    defaultConfig {
+        applicationId = "app.folio.mobile" // CHANGE to your own reverse-domain id before the first upload: it can never change afterwards
+        minSdk = 26                        // Android 8.0: Keystore AES-GCM, adaptive icons, notification channels
+        targetSdk = 36
+        versionCode = 1                    // must increase with every upload
+        versionName = "1.0.0"
+        // The server address is baked in per build type, never typed by users. Debug may use the emulator's http://10.0.2.2.
+        buildConfigField("String", "SERVER_URL", "\"https://folio.example.com\"")  // CHANGE to your https address
+        buildConfigField("Boolean", "ALLOW_INSECURE", "false")
+    }
+    buildTypes {
+        debug { buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:3000\""); buildConfigField("Boolean", "ALLOW_INSECURE", "true"); applicationIdSuffix = ".debug" }
+        release {
+            isMinifyEnabled = true; isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // signingConfig: use Play App Signing; upload key kept OUT of the repository (see PLAY-CHECKLIST.md)
+        }
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    lint { abortOnError = true; warningsAsErrors = false }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+
+dependencies {
+    implementation(project(":core"))
+    val bom = platform("androidx.compose:compose-bom:2025.06.01")
+    implementation(bom)
+    implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-graphics"); implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3"); implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1"); implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.8")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}
