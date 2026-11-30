@@ -38,11 +38,12 @@ class FolioApi(
         val body = buildJsonObject {
             put("tenant", tenant.trim().lowercase()); put("email", email.trim().lowercase()); put("password", password)
             if (!totp.isNullOrBlank()) put("totp", totp.trim()); if (!recoveryCode.isNullOrBlank()) put("recoveryCode", recoveryCode.trim())
-            put("client", "mobile"); put("deviceName", deviceName.take(60))
+            put("client", "mobile"); put("deviceName", deviceName.take(60)); store.loadDevice()?.let { put("deviceToken", it) }
         }
         val r = raw("POST", "/auth/login", body, auth = false)
         val access = r.str("accessToken"); val refresh = r.str("refreshToken")
         store.save(Tokens(access, refresh, now() + r["expiresIn"]!!.jsonPrimitive.long * 1000))
+        r["deviceToken"]?.jsonPrimitive?.contentOrNull?.let { store.saveDevice(it) }
         val u = r["user"]!!.jsonObject
         return LoginResult(User(u.str("id"), u.str("fullName"), u.str("email"), u["isOwner"]?.jsonPrimitive?.boolean ?: false), r.str("scope"))
     }
@@ -92,9 +93,10 @@ class FolioApi(
     suspend fun receivables(): Map<String, Long> = call("GET", "/finance/receivables")["currencies"]!!.jsonObject.mapValues { it.value.jsonObject.long("totalMinor") }
     suspend fun quotes(): List<Quote> = call("GET", "/quotes")["quotes"]!!.jsonArray.map { it.jsonObject }.map { Quote(it.str("id"), it.str("number"), it.str("clientName"), it.str("status"), it.str("currency"), it.long("totalMinor")) }
 
-    suspend fun logTime(projectId: String, minutes: Int, workDate: String, note: String? = null) {
+    /** opId and id are chosen by the caller so a queued (offline) entry can be re-sent safely: the server applies the same operation id only once. */
+    suspend fun logTime(projectId: String, minutes: Int, workDate: String, note: String? = null, opId: String = uuidV7(), id: String = uuidV7()) {
         val op = buildJsonObject {
-            put("opId", uuidV7()); put("entity", "time_entry"); put("op", "create"); put("id", uuidV7())
+            put("opId", opId); put("entity", "time_entry"); put("op", "create"); put("id", id)
             put("data", buildJsonObject { put("projectId", projectId); put("workDate", workDate); put("minutes", minutes); if (!note.isNullOrBlank()) put("note", note) })
         }
         val res = call("POST", "/sync", buildJsonObject { put("ops", JsonArray(listOf(op))) })["results"]!!.jsonArray.first().jsonObject

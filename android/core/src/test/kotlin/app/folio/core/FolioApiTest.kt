@@ -28,6 +28,14 @@ class FolioApiTest {
         a.tasks(); assertEquals("Bearer A1", s.takeRequest().getHeader("Authorization")); s.shutdown()
     }
 
+    @Test fun `the trusted-device token is stored after sign-in and sent next time so the code is asked once`() = runBlocking {
+        val s = MockWebServer().apply { enqueue(MockResponse().setBody(loginOk.replace("\"expiresIn\":900", "\"expiresIn\":900,\"deviceToken\":\"D1\""))); enqueue(MockResponse().setBody("{}")); enqueue(MockResponse().setBody(loginOk)); start() }
+        val store = MemoryTokenStore(); val a = api(s, store)
+        a.login("acme", "s@x.test", "pw", totp = "123456"); assertEquals("D1", store.loadDevice()); assertFalse("deviceToken" in s.takeRequest().body.readUtf8())
+        a.logout(); s.takeRequest(); assertEquals("D1", store.loadDevice())   // signing out does not forget the phone
+        a.login("acme", "s@x.test", "pw"); assertTrue("\"deviceToken\":\"D1\"" in s.takeRequest().body.readUtf8()); s.shutdown()
+    }
+
     @Test fun `a 401 triggers one refresh and a retry with the new token`() = runBlocking {
         val seen = mutableListOf<String>()
         val s = MockWebServer().apply { dispatcher = object : Dispatcher() { override fun dispatch(r: RecordedRequest): MockResponse { seen += "${r.path}|${r.getHeader("Authorization")}"

@@ -46,4 +46,8 @@ class KeystoreTokenStore(context: Context) : TokenStore {
         val ct = c.doFinal(JSONObject().put("a", t.access).put("r", t.refresh).put("e", t.accessExpiresAtMs).toString().toByteArray(Charsets.UTF_8))
         prefs.edit().putString("t", Base64.encodeToString(c.iv + ct, Base64.NO_WRAP)).apply()
     }
+
+    private val device = SecureBox(context, "secure_device")
+    override fun loadDevice(): String? = device.get("d")
+    override fun saveDevice(t: String?) = device.put("d", t)
 }

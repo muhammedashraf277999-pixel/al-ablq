@@ -31,7 +31,7 @@ class MainActivity : FragmentActivity() {
 
     private fun authenticate() {
         val allowed = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) { vm.unlocked(); return } // no screen lock set up on this phone: nothing to ask
+        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) { if (!vm.hasPin) vm.unlocked(); return } // no screen lock on this phone: with an app PIN the PIN pad stays, without one there is nothing to ask
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { vm.unlocked() }
         })

@@ -6,8 +6,16 @@ import kotlinx.serialization.json.JsonObject
 data class Tokens(val access: String, val refresh: String, val accessExpiresAtMs: Long)
 
 /** Where tokens are kept. The Android app implements this on top of the Android Keystore; tests use memory. */
-interface TokenStore { fun load(): Tokens?; fun save(t: Tokens?) }
-class MemoryTokenStore(private var t: Tokens? = null) : TokenStore { override fun load() = t; override fun save(t: Tokens?) { this.t = t } }
+interface TokenStore {
+    fun load(): Tokens?; fun save(t: Tokens?)
+    /** The "this phone is trusted" token the server issues after the first 2FA code, so the code is asked once. Kept apart from the session so signing out does not forget it. */
+    fun loadDevice(): String? = null; fun saveDevice(t: String?) {}
+}
+class MemoryTokenStore(private var t: Tokens? = null) : TokenStore {
+    private var device: String? = null
+    override fun load() = t; override fun save(t: Tokens?) { this.t = t }
+    override fun loadDevice() = device; override fun saveDevice(t: String?) { device = t }
+}
 
 class ApiException(val status: Int, val code: String, message: String? = null) : Exception(message ?: code)
 /** The refresh token is dead (revoked, expired or reused): the user must sign in again. */

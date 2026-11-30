@@ -6,6 +6,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -53,14 +58,25 @@ import java.time.format.DateTimeFormatter
 @Composable fun FolioRoot(vm: AppViewModel, onUnlock: () -> Unit) {
     val gate by vm.gate.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(backdrop())) {
-        Crossfade(gate, label = "gate") { g ->
+        LogoWatermark()
+        Crossfade(gate, animationSpec = tween(450), label = "gate") { g ->
             when (g) {
-                Gate.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Gate.Loading -> Splash()
                 Gate.SignedOut -> LoginScreen(vm)
-                Gate.Locked -> LockedScreen(onUnlock)
+                Gate.Locked -> if (vm.hasPin) PinLock(vm, onUnlock) else LockedScreen(onUnlock)
                 Gate.SignedIn -> MainScaffold(vm)
             }
         }
+    }
+}
+
+/** First thing seen: the logo settles in with a spring and then breathes. */
+@Composable fun Splash() {
+    val sc = remember { Animatable(0.6f) }; LaunchedEffect(Unit) { sc.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 200f)) }
+    val pulse by rememberInfiniteTransition(label = "p").animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "a")
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        AlablaqLogo(104.dp, Modifier.graphicsLayer { scaleX = sc.value; scaleY = sc.value })
+        Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.app_name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.alpha(pulse))
     }
 }
 
@@ -80,8 +96,9 @@ import java.time.format.DateTimeFormatter
     val scan = { GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
         .addOnSuccessListener { b -> val r = parseConnectCode(b.rawValue ?: "", BuildConfig.ALLOW_INSECURE); if (r == null) vm.fail(R.string.err_qr) else { server = r.first; r.second?.let { tenant = it } } } }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.app_name), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); Spacer(Modifier.height(24.dp))
-        GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+        AlablaqLogo(84.dp, Modifier.appear(0)); Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.app_name), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.appear(1)); Spacer(Modifier.height(22.dp))
+        GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth().appear(2)) {
             OutlinedButton(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_qr)) }
             OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.company_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
@@ -107,7 +124,18 @@ private enum class Tab(val label: Int, val icon: ImageVector) { Home(R.string.ho
     LaunchedEffect(err) { err?.let { snack.showSnackbar(ctx.getString(it)); vm.clearError() } }
     Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snack) }, bottomBar = {
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) { Tab.values().filter { it != Tab.Finance || canFin }.forEach { t -> NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) }) } }
-    }) { pad -> Box(Modifier.padding(pad).fillMaxSize()) { when (tab) { Tab.Home -> HomeScreen(vm); Tab.Projects -> ProjectsScreen(vm); Tab.Finance -> FinanceScreen(vm); Tab.Attendance -> AttendanceScreen(vm); Tab.Tasks -> TasksScreen(vm); Tab.More -> SettingsScreen(vm) } } }
+    }) { pad -> Column(Modifier.padding(pad).fillMaxSize()) {
+        val on by vm.online.collectAsStateWithLifecycle(); val pend by vm.pending.collectAsStateWithLifecycle()
+        AnimatedVisibility(!on || pend > 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Surface(Modifier.fillMaxWidth().statusBarsPadding(), color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)) {
+                Text((if (!on) stringResource(R.string.offline_banner) else "") + (if (pend > 0) (if (!on) " · " else "") + stringResource(R.string.pending_changes, pend) else ""), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        PinSuggest(vm)
+        AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
+            when (t) { Tab.Home -> HomeScreen(vm); Tab.Projects -> ProjectsScreen(vm); Tab.Finance -> FinanceScreen(vm); Tab.Attendance -> AttendanceScreen(vm); Tab.Tasks -> TasksScreen(vm); Tab.More -> SettingsScreen(vm) }
+        }
+    } }
 }
 
 private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull ?: 0
@@ -118,13 +146,13 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
     val hoursToday = d?.get("week")?.jsonArray?.lastOrNull()?.jsonObject.int("minutes") / 60.0
     val hour = LocalDateTime.now().hour; val greet = if (hour in 5..11) R.string.good_morning else if (hour in 12..17) R.string.good_afternoon else R.string.good_evening
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { GlassCard(Modifier.fillMaxWidth()) {
+        item { GlassCard(Modifier.fillMaxWidth().appear(0)) {
             Text(stringResource(greet), color = MaterialTheme.colorScheme.onSurface.copy(0.7f)); Text(u?.fullName?.substringBefore(' ') ?: "", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             LiveClock(vm.clock24)
         } }
         item { val w by vm.workspace.collectAsStateWithLifecycle(); w?.let { WorkspaceCard(it) } }
         item { Text(stringResource(R.string.today), fontWeight = FontWeight.SemiBold, fontSize = 18.sp) }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Row(Modifier.appear(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Stat(Modifier.weight(1f), stringResource(R.string.tasks_due), dueToday.toString() + if (late > 0) " (+$late)" else "", late > 0)
             Stat(Modifier.weight(1f), stringResource(R.string.hours_today), "%.1f".format(hoursToday), false)
             Stat(Modifier.weight(1f), stringResource(R.string.open_tasks), tasks.size.toString(), false)
@@ -145,7 +173,7 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
     val projects by vm.projects.collectAsStateWithLifecycle(); var logFor by remember { mutableStateOf<app.folio.core.Project?>(null) }
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (projects.isEmpty()) item { Text(stringResource(R.string.empty_projects)) }
-        items(projects) { p -> GlassCard(Modifier.fillMaxWidth()) {
+        itemsIndexed(projects) { i, p -> GlassCard(Modifier.fillMaxWidth().appear(i)) {
             Text(p.name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp); Text("${p.code} · ${p.status}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.65f))
             OutlinedButton(onClick = { logFor = p }) { Icon(Icons.Outlined.Schedule, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.log_time)) }
         } }
@@ -181,7 +209,7 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
     val tasks by vm.tasks.collectAsStateWithLifecycle(); val open = tasks.filter { it.status != "CANCELLED" }.sortedBy { it.status == "DONE" }
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (open.isEmpty()) item { Text(stringResource(R.string.empty_tasks)) }
-        items(open) { t -> GlassCard(Modifier.fillMaxWidth()) { Row(verticalAlignment = Alignment.CenterVertically) {
+        itemsIndexed(open) { i, t -> GlassCard(Modifier.fillMaxWidth().appear(i)) { Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(t.title, fontWeight = FontWeight.Medium, textDecoration = if (t.status == "DONE") TextDecoration.LineThrough else null); t.due?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.6f)) } }
             if (t.status == "OPEN") IconButton(onClick = { vm.completeTask(t.id) }) { Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) } } } }
     }
@@ -195,6 +223,7 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
             Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.app_lock), Modifier.weight(1f)); Switch(lock, { lock = it; vm.lockEnabled = it }) }
             Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.clock_24), Modifier.weight(1f)); Switch(c24, { c24 = it; vm.clock24 = it }) }
         }
+        PinSettings(vm)
         val comps by vm.companies.collectAsStateWithLifecycle(); val needCode by vm.needCode.collectAsStateWithLifecycle()
         if (comps.size > 1) GlassCard(Modifier.fillMaxWidth()) { Text(stringResource(R.string.switch_company), fontWeight = FontWeight.SemiBold)
             comps.forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(c.name); Text(c.role.ifBlank { c.slug }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.6f)) }
