@@ -12,6 +12,8 @@ class FolioApp : Application() {
     private lateinit var http: OkHttpClient; private lateinit var store: KeystoreTokenStore
     private val prefs by lazy { getSharedPreferences("server", MODE_PRIVATE) }
     /** The address the person chose on the sign-in screen (kept on this phone), else the one built into the app. */
+    /** True once the person scanned/imported a code (or typed an address), or the app was built for a specific server. Until then the sign-in screen asks for the code. */
+    val hasServer: Boolean get() = prefs.contains("url") || !(BuildConfig.SERVER_URL.contains("folio.example.com") || BuildConfig.SERVER_URL.contains("10.0.2.2"))
     val serverUrl: String get() = prefs.getString("url", null) ?: BuildConfig.SERVER_URL
     override fun onCreate() {
         super.onCreate()

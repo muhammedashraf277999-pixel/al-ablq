@@ -41,7 +41,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     implementation(project(":core"))
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")   // Google's scanner UI: no camera permission needed in this app
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")   // reads a QR code from a picked image file, on the phone   // Google's scanner UI: no camera permission needed in this app
     val bom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(bom)
     implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-graphics"); implementation("androidx.compose.ui:ui-tooling-preview")

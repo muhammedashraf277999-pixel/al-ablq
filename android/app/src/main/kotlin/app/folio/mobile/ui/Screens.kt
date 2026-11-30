@@ -40,6 +40,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.folio.core.*
 import app.folio.mobile.*
 import app.folio.mobile.R
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -89,26 +94,50 @@ import java.time.format.DateTimeFormatter
     }
 }
 
+/** Reads a connection code from a picked file: a screenshot or photo of the QR code, or a text file holding the alablaq:// link. */
+private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onText: (String) -> Unit, onFail: () -> Unit) {
+    val type = ctx.contentResolver.getType(uri).orEmpty()
+    if (type.startsWith("image/")) {
+        runCatching {
+            BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).process(InputImage.fromFilePath(ctx, uri))
+                .addOnSuccessListener { l -> val v = l.firstOrNull()?.rawValue; if (v == null) onFail() else onText(v) }.addOnFailureListener { onFail() }
+        }.onFailure { onFail() }
+    } else {
+        val t = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(2000).toString(Charsets.UTF_8) } }.getOrNull()
+        if (t.isNullOrBlank()) onFail() else onText(t)
+    }
+}
+
 @Composable fun LoginScreen(vm: AppViewModel) {
-    var server by remember { mutableStateOf(vm.serverUrl) }; var tenant by remember { mutableStateOf(vm.savedTenant) }; var email by remember { mutableStateOf(vm.savedEmail) }; var remMe by remember { mutableStateOf(vm.rememberMe) }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
+    var server by remember { mutableStateOf(vm.serverUrl) }; var configured by remember { mutableStateOf(vm.hasServer) }; var manual by remember { mutableStateOf(false) }
+    var tenant by remember { mutableStateOf(vm.savedTenant) }; var email by remember { mutableStateOf(vm.savedEmail) }; var remMe by remember { mutableStateOf(vm.rememberMe) }; var pw by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }; var askCode by remember { mutableStateOf(false) }
     val busy by vm.busy.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val ctx = LocalContext.current
-    // The code only pre-fills the server and company; the password is still typed here, and the server address stays visible so it can be checked.
-    val scan = { GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
-        .addOnSuccessListener { b -> val r = parseConnectCode(b.rawValue ?: "", BuildConfig.ALLOW_INSECURE); if (r == null) vm.fail(R.string.err_qr) else { server = r.first; r.second?.let { tenant = it } } } }
+    LaunchedEffect(err) { if (err == R.string.err_totp) askCode = true }   // the 6-digit code field appears only when the server asks for it
+    // A connection code only fills in the server and company. The password is always typed here, and the server is shown so it can be checked.
+    val apply = { raw: String -> val r = parseConnectCode(raw, BuildConfig.ALLOW_INSECURE); if (r == null || !vm.setServer(r.first)) vm.fail(R.string.err_qr) else { server = r.first; configured = true; r.second?.let { tenant = it } } }
+    val scan = { GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan().addOnSuccessListener { b -> apply(b.rawValue ?: "") } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importCode(ctx, uri, { apply(it) }, { vm.fail(R.string.err_qr) }) }
+    val host = runCatching { java.net.URI(server).authority }.getOrNull() ?: server
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        AlablaqLogo(84.dp, Modifier.appear(0)); Spacer(Modifier.height(12.dp))
+        AlablaqLogo(84.dp, Modifier.appear(0).pointerInput(Unit) { detectTapGestures(onLongPress = { manual = !manual }) }); Spacer(Modifier.height(12.dp))   // long-press the logo: type the address by hand
         Text(stringResource(R.string.app_name), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.appear(1)); Spacer(Modifier.height(22.dp))
         GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth().appear(2)) {
-            OutlinedButton(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_qr)) }
-            OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            Text(if (configured) stringResource(R.string.connected_to, host) else stringResource(R.string.need_qr), fontSize = 13.sp, color = if (configured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(0.75f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { scan() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_qr)) }
+                OutlinedButton(onClick = { pick.launch(arrayOf("image/*", "text/plain")) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.import_qr)) }
+            }
+            if (manual) OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.company_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
             OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             OutlinedTextField(pw, { pw = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            OutlinedTextField(code, { code = it.take(if (recovery) 40 else 6) }, label = { Text(stringResource(if (recovery) R.string.recovery else R.string.totp)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword))
+            AnimatedVisibility(askCode) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(code, { code = it.take(if (recovery) 40 else 6) }, label = { Text(stringResource(if (recovery) R.string.recovery else R.string.totp)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword))
+                TextButton(onClick = { recovery = !recovery; code = "" }) { Text(stringResource(R.string.recovery)) } } }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(remMe, { remMe = it }); Text(stringResource(R.string.remember_me)) }
-            TextButton(onClick = { recovery = !recovery; code = "" }) { Text(stringResource(R.string.recovery)) }
             err?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { if (vm.setServer(server)) vm.login(tenant, email, pw, code, recovery, remMe) }, enabled = !busy && server.isNotBlank() && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(onClick = { if (!manual || vm.setServer(server)) vm.login(tenant, email, pw, code, recovery, remMe) }, enabled = !busy && (configured || (manual && server.isNotBlank())) && tenant.isNotBlank() && email.isNotBlank() && pw.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.sign_in))
             }
         }
