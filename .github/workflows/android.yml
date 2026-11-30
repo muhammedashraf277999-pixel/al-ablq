@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       server_url: { description: 'Production server URL (https)', required: false }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,6 +27,10 @@ jobs:
       - name: Core unit tests (pure Kotlin)
         working-directory: ${{ steps.p.outputs.dir }}
         run: gradle :core:test --no-daemon
+      - name: Point the app at your server (when a server_url is given)
+        if: ${{ inputs.server_url != '' }}
+        working-directory: ${{ steps.p.outputs.dir }}
+        run: sed -i "s#https://folio.example.com#${{ inputs.server_url }}#; s#http://10.0.2.2:3000#${{ inputs.server_url }}#" app/build.gradle.kts
       - name: Debug APK
         working-directory: ${{ steps.p.outputs.dir }}
         run: gradle :app:assembleDebug --no-daemon
@@ -34,7 +38,6 @@ jobs:
         if: ${{ inputs.server_url != '' }}
         working-directory: ${{ steps.p.outputs.dir }}
         run: |
-          sed -i "s#https://folio.example.com#${{ inputs.server_url }}#" app/build.gradle.kts
           gradle :app:bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
@@ -43,3 +46,9 @@ jobs:
             ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk
             ${{ steps.p.outputs.dir }}/app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
+      - name: Publish the APK as a GitHub Release (download it from the Releases page, even on a phone)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          apk=$(ls ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$apk" alablaq-debug.apk
+          gh release create "build-${{ github.run_number }}" alablaq-debug.apk --title "Alablaq Android build ${{ github.run_number }}" --notes "Debug APK built from ${{ github.sha }}" --latest
