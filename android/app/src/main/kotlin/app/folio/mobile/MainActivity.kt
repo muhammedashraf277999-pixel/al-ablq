@@ -21,7 +21,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE) // no screenshots, screen recording or recents thumbnails of company data
+        if (!BuildConfig.ALLOW_INSECURE) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE) // no screenshots, screen recording or recents thumbnails of company data (test builds, which allow http, skip this so they can be screenshotted)
         enableEdgeToEdge()
         setContent { FolioTheme { FolioRoot(vm, onUnlock = ::authenticate) } }
     }
