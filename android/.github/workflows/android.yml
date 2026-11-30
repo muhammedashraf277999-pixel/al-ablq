@@ -1,0 +1,36 @@
+name: Android
+on:
+  push: { paths: ['android/**', '.github/workflows/android.yml'] }
+  pull_request: { paths: ['android/**'] }
+  workflow_dispatch:
+    inputs:
+      server_url: { description: 'Production server URL (https)', required: false }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      # The project has no Gradle wrapper, so the action installs a pinned Gradle.
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Core unit tests (pure Kotlin)
+        run: gradle :core:test --no-daemon
+      - name: Debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Release bundle (only when a server URL is given)
+        if: ${{ inputs.server_url != '' }}
+        run: |
+          sed -i "s#https://folio.example.com#${{ inputs.server_url }}#" app/build.gradle.kts
+          gradle :app:bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alablaq-android
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
