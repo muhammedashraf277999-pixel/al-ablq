@@ -35,6 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.folio.core.*
 import app.folio.mobile.*
 import app.folio.mobile.R
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
@@ -72,10 +75,14 @@ import java.time.format.DateTimeFormatter
 
 @Composable fun LoginScreen(vm: AppViewModel) {
     var server by remember { mutableStateOf(vm.serverUrl) }; var tenant by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }
-    val busy by vm.busy.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val ctx = LocalContext.current
+    // The code only pre-fills the server and company; the password is still typed here, and the server address stays visible so it can be checked.
+    val scan = { GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
+        .addOnSuccessListener { b -> val r = parseConnectCode(b.rawValue ?: "", BuildConfig.ALLOW_INSECURE); if (r == null) vm.fail(R.string.err_qr) else { server = r.first; r.second?.let { tenant = it } } } }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.app_name), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); Spacer(Modifier.height(24.dp))
         GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+            OutlinedButton(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_qr)) }
             OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.company_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
             OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))

@@ -3,22 +3,9 @@ package app.folio.mobile
 import android.app.Application
 import app.folio.core.FolioApi
 import app.folio.mobile.security.KeystoreTokenStore
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import app.folio.core.normalizeServerUrl
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
-
-/** Turns what a person types ("192.168.1.20:3000", "erp.mycompany.com", "https://...") into a clean base URL, or null when it is not acceptable. Release builds accept https only. */
-fun normalizeServerUrl(raw: String, allowHttp: Boolean): String? {
-    var s = raw.trim().trimEnd('/'); if (s.isEmpty()) return null
-    if (!s.contains("://")) {
-        val local = Regex("^(localhost|\\d{1,3}(\\.\\d{1,3}){3}|[^/:]*\\.local)(:\\d+)?(/|$)").containsMatchIn(s)
-        s = (if (allowHttp && local) "http://" else "https://") + s
-    }
-    val u = s.toHttpUrlOrNull() ?: return null
-    if (u.scheme != "https" && !(allowHttp && u.scheme == "http")) return null
-    val defaultPort = if (u.scheme == "https") 443 else 80
-    return "${u.scheme}://${u.host}${if (u.port != defaultPort) ":${u.port}" else ""}"
-}
 
 class FolioApp : Application() {
     lateinit var api: FolioApi; private set

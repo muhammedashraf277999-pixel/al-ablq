@@ -15,6 +15,7 @@
     <string name="privacy_policy">Privacy policy</string><string name="unlock">Unlock</string><string name="locked_title">Alablaq is locked</string>
     <string name="owner_cannot_delete">A company owner cannot delete the account here. Contact support to close the company.</string>
     <string name="server_address">Server address</string><string name="err_server">Enter a valid server address (https://…).</string>
+    <string name="scan_qr">Scan QR code</string><string name="err_qr">This QR code is not a valid Alablaq connection code.</string>
     <string name="err_generic">Something went wrong. Try again.</string><string name="err_network">No connection. Check your internet and try again.</string><string name="err_credentials">Wrong company code, email, password or code.</string>
     <string name="err_totp">Enter the 6-digit code from your authenticator app.</string><string name="err_pending">Your account is waiting for approval.</string><string name="err_license">Your company subscription is not active. Contact your administrator.</string>
     <string name="err_outside">You are outside the work area.</string><string name="err_location">Location is required to clock in.</string><string name="err_update">Please update the app to continue.</string>
