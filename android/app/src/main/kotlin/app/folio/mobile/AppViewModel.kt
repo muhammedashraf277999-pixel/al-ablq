@@ -105,13 +105,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** While the cloud works: remember where the office computer is and keep a fresh pass for it (the pass lasts 8 hours, so it must be renewed). */
     private suspend fun refreshLanGrant() {
-        val n = api.lanNodes().firstOrNull() ?: run { offline.clearLan(); return }
+        val n = api.lanNodes().firstOrNull(); if (n == null) { offline.clearLan(); return }
         val cur = offline.loadLan()
         if (cur == null || cur.first != n || cur.second.expiresAtMs - System.currentTimeMillis() < 4 * 3_600_000L) offline.saveLan(n, api.lanGrant(n.id))
     }
     /** Cloud unreachable: use the office computer on the local network if it answers. Time entries made meanwhile go to it (it forwards them to the cloud, once); projects and colleagues' entries are read from it. */
     private suspend fun tryLan(): Boolean {
-        val (node, g) = offline.loadLan() ?: run { lan.value = false; return false }
+        val saved = offline.loadLan(); if (saved == null) { lan.value = false; return false }; val (node, g) = saved
         if (g.expiresAtMs <= System.currentTimeMillis()) { lan.value = false; return false }
         val c = LanClient(node, g.grant)
         try {
