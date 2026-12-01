@@ -1,0 +1,4 @@
+.env
+.env.local
+.platform-admin-created
+*.dump

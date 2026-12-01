@@ -1,0 +1,4 @@
+stage/
+*.exe
+signed-*
+*.zip

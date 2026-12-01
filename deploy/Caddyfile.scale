@@ -1,0 +1,13 @@
+# Used by docker-compose.scale.yml: several app containers behind one Caddy. Caddy re-reads the container addresses every 5 s and sends each request to the least busy healthy one.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	reverse_proxy {
+		dynamic a { name app; port 3000; refresh 5s }
+		lb_policy least_conn
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+		fail_duration 10s
+	}
+}

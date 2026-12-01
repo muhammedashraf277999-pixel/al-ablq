@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Muhandes Manager - صورة المشروع</title>
+<style>
+:root{--ink:#0e1218;--ink2:#161c25;--line:#273040;--ivory:#f3eee3;--mute:#9aa3b2;--gold:#c8a95f;--em:#3f9a76;--cu:#c9784a;--red:#c4574f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--ivory);font-family:"DejaVu Sans",sans-serif;width:1360px;padding:48px}
+h1{font-size:30px;font-weight:700;letter-spacing:.5px}
+h1 span{color:var(--gold)}
+.sub{color:var(--mute);margin-top:6px;font-size:14px}
+h2{font-size:15px;color:var(--gold);margin:40px 0 14px;letter-spacing:1px}
+.row{display:flex;gap:16px}
+.box{background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:16px;flex:1}
+.box b{display:block;font-size:14px;margin-bottom:6px}
+.box small{color:var(--mute);font-size:12px;line-height:1.7;display:block}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--gold);color:var(--gold);margin-bottom:8px}
+.arrow{align-self:center;color:var(--gold);font-size:20px}
+.mock{background:#0a0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--ink2)}
+.top .n{font-size:15px}.top .s{font-size:12px;color:var(--mute)}
+.pill{font-size:11px;padding:3px 10px;border-radius:20px;background:#1d2a24;color:var(--em)}
+.kpis{display:flex;gap:12px;padding:16px 20px}
+.k{flex:1;background:var(--ink2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.k .v{font-size:22px;margin-top:4px}.k .l{font-size:11px;color:var(--mute)}
+.gantt{padding:0 20px 20px}
+.g{display:flex;align-items:center;margin:8px 0;font-size:12px}
+.g .nm{width:150px;color:var(--mute)}
+.g .tr{flex:1;height:22px;background:#121823;border-radius:5px;position:relative}
+.g .br{position:absolute;top:0;height:22px;border-radius:5px;font-size:10px;line-height:22px;padding:0 8px;color:#0e1218}
+.life{display:flex;height:46px;border-radius:8px;overflow:hidden;font-size:12px}
+.life div{display:flex;align-items:center;justify-content:center;color:#0e1218;font-weight:700}
+.foot{margin-top:30px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<h1>Muhandes Manager <span>·</span> نظام إدارة مشاريع ومحاسبة لشركات الخدمات</h1>
+<div class="sub">صورة تصورية قبل البدء. مسودة للمراجعة، وليست النظام النهائي.</div>
+
+<h2>١ · البنية العامة</h2>
+<div class="row">
+  <div class="box"><span class="tag">العملاء</span><b>الويب (PWA)</b><small>ويندوز 8 فأعلى، لينكس، ماك<br>(ويندوز 8: متصفح فقط)</small><small style="margin-top:8px"><b style="display:inline">الموبايل</b> أندرويد وiOS</small><small style="margin-top:8px"><b style="display:inline">سطح المكتب</b> ويندوز 10+ ولينكس وماك</small></div>
+  <div class="arrow">◀</div>
+  <div class="box"><span class="tag">الخادم</span><b>الواجهة البرمجية + طبقة الرخصة</b><small>كل طلب يمر بفحص الرخصة والصلاحية والشركة<br>تحقق صارم من المدخلات · حدود المعدل<br>سجل تدقيق مترابط لا يُعدَّل</small></div>
+  <div class="arrow">◀</div>
+  <div class="box"><span class="tag">البيانات</span><b>PostgreSQL</b><small>عزل كل شركة بسياسة RLS<br>مفتاح تشفير مستقل لكل شركة<br>دفتر قيود مزدوج لا يُعدَّل</small></div>
+  <div class="arrow">◀</div>
+  <div class="box"><span class="tag">خارجي</span><b>مزود الدفع</b><small>الفوترة والتجديد<br>webhooks موقّعة ومحمية من إعادة الإرسال</small></div>
+</div>
+<div class="row" style="margin-top:16px">
+  <div class="box"><span class="tag">وضع السحابة</span><b>متعدد الشركات (Multi-Tenant)</b><small>الرخصة في الخادم · كل شركة 15 إلى 100 مستخدم · الأقوى حماية</small></div>
+  <div class="box"><span class="tag">وضع التثبيت عند الشركة</span><b>ملف رخصة موقَّع ومرتبط بالجهاز</b><small>يُصدره خادم الرخص · لا يعمل على جهاز آخر · فحص دوري للتجديد والإلغاء</small></div>
+</div>
+
+<h2>٢ · مثال لشاشة المشروع (الخط الزمني) · هوية فاخرة داكنة</h2>
+<div class="mock">
+  <div class="top"><div><div class="n">مشروع برج الواحة · مرحلة التصميم التنفيذي</div><div class="s">العميل: شركة الأفق للتطوير</div></div><span class="pill">في الموعد</span></div>
+  <div class="kpis">
+    <div class="k"><div class="l">الاكتمال</div><div class="v" style="color:var(--gold)">62%</div></div>
+    <div class="k"><div class="l">هامش الربح المتوقع</div><div class="v" style="color:var(--em)">24.5%</div></div>
+    <div class="k"><div class="l">الميزانية المستهلكة</div><div class="v">58%</div></div>
+    <div class="k"><div class="l">حمل الفريق</div><div class="v" style="color:var(--cu)">91%</div></div>
+  </div>
+  <div class="gantt">
+    <div class="g"><div class="nm">المفهوم</div><div class="tr"><div class="br" style="right:0;width:22%;background:var(--em)">اكتملت</div></div></div>
+    <div class="g"><div class="nm">التصميم الأولي</div><div class="tr"><div class="br" style="right:22%;width:26%;background:var(--em)">اكتملت</div></div></div>
+    <div class="g"><div class="nm">التصميم التنفيذي</div><div class="tr"><div class="br" style="right:48%;width:30%;background:var(--gold)">قيد العمل 40%</div></div></div>
+    <div class="g"><div class="nm">الحصول على التراخيص</div><div class="tr"><div class="br" style="right:70%;width:20%;background:var(--cu)">يتأخر 4 أيام</div></div></div>
+    <div class="g"><div class="nm">الإشراف</div><div class="tr"><div class="br" style="right:80%;width:20%;background:#3a4558;color:var(--ivory)">مجدولة</div></div></div>
+  </div>
+</div>
+
+<h2>٣ · الأدوار</h2>
+<div class="row">
+  <div class="box"><b>مالك الشركة</b><small>كل شيء + الرخصة والمستخدمون</small></div>
+  <div class="box"><b>المحاسب</b><small>الفواتير والقيود والتقارير المالية</small></div>
+  <div class="box"><b>مدير المشروع</b><small>خطة مشاريعه وفريقه واعتماد الساعات</small></div>
+  <div class="box"><b>عضو الفريق</b><small>وقته ومصروفاته ومهامه</small></div>
+  <div class="box" style="border-color:var(--gold)"><b>مالك المشروع</b><small>تفاصيل مشروعه ونسبة الاكتمال فقط<br>لا مال ولا بيانات المكتب أو أفراده</small></div>
+  <div class="box"><b>مشرف المنصة</b><small>الرخص والشركات، معزول بمفتاح عتادي</small></div>
+</div>
+
+<h2>٤ · دورة حياة الرخصة</h2>
+<div class="life">
+  <div style="flex:5;background:var(--em)">فعّالة</div>
+  <div style="flex:2;background:var(--gold)">آخر 10 أيام: تنبيهات</div>
+  <div style="flex:2;background:var(--cu)">قراءة فقط 7 أيام</div>
+  <div style="flex:2;background:var(--red)">مغلقة حتى التفعيل</div>
+</div>
+<div class="foot">الألوان والخط في هذه الصورة للمعاينة فقط، والتنفيذ سيستخدم خطاً عربياً احترافياً وهوية نهائية بعد موافقتك. الأرقام في الشاشة أمثلة وهمية.</div>
+</body>
+</html>

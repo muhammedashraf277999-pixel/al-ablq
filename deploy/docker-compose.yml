@@ -1,0 +1,74 @@
+# Muhandes Manager cloud stack: Caddy (automatic HTTPS) -> app -> PostgreSQL 16 + Redis. Only Caddy is reachable from outside.
+name: folio
+networks:
+  internal: { driver: bridge, ipam: { config: [{ subnet: 172.28.0.0/24 }] } }
+volumes: { pgdata: {}, redisdata: {}, files: {}, caddy_data: {}, caddy_config: {} }
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PW}
+      POSTGRES_DB: folio
+      FOLIO_OWNER_PW: ${FOLIO_OWNER_PW}
+      FOLIO_APP_PW: ${FOLIO_APP_PW}
+      FOLIO_PLATFORM_PW: ${FOLIO_PLATFORM_PW}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sh:/init/roles.sh:ro
+    # strips Windows line endings from the init script, which would otherwise make it fail
+    entrypoint: ["/bin/bash", "-c", "tr -d '\\r' < /init/roles.sh > /docker-entrypoint-initdb.d/10-roles.sh && chmod +x /docker-entrypoint-initdb.d/10-roles.sh && exec docker-entrypoint.sh postgres -c max_connections=400 -c shared_buffers=256MB"]
+    networks: [internal]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d folio"], interval: 5s, timeout: 3s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PW}", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    networks: [internal]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PW\" ping | grep PONG"], interval: 5s, timeout: 3s, retries: 20 }
+    environment: { REDIS_PW: "${REDIS_PW}" }
+
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    image: folio:latest
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+    environment:
+      NODE_ENV: production
+      WORKERS: "${WORKERS:-0}"      # server processes: 0 = one per CPU core (max 8), 1 = a single process. PostgreSQL allows 400 connections, enough for 8 x (20 + 5).
+      OWNER_DATABASE_URL: postgres://folio_owner:${FOLIO_OWNER_PW}@db:5432/folio
+      APP_DATABASE_URL: postgres://folio_app:${FOLIO_APP_PW}@db:5432/folio
+      PLATFORM_DATABASE_URL: postgres://folio_platform:${FOLIO_PLATFORM_PW}@db:5432/folio
+      REDIS_URL: redis://:${REDIS_PW}@redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER}
+      CSRF_SECRET: ${CSRF_SECRET}
+      KEK_BASE64: ${KEK_BASE64}
+      GRANT_PRIVATE_KEY_PEM: ${GRANT_PRIVATE_KEY_PEM}
+      APP_URL: https://${DOMAIN}
+      ALLOWED_ORIGINS: https://${DOMAIN},http://localhost:3443
+      STUDIO_PORT: "3443"   # Licence Studio: not exposed to the internet; reach it with  ssh -L 3443:localhost:3443 you@server  then http://localhost:3443
+      BASE_DOMAIN: ${DOMAIN}
+      TRUST_PROXY: 172.28.0.0/24
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Muhandes Manager <no-reply@localhost>}
+      MOBILE_MIN_VERSION: ${MOBILE_MIN_VERSION:-1}   # raise to force old Android app versions to update
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}              # Android push (Firebase service account); all three empty = push off
+      FCM_CLIENT_EMAIL: ${FCM_CLIENT_EMAIL:-}
+      FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
+    volumes: [files:/data/files]
+    networks: [internal]
+    ports: ["127.0.0.1:3443:3443"]   # loopback only: the studio is never reachable from the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+    networks: [internal]

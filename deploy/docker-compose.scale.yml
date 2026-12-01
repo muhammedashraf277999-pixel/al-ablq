@@ -1,0 +1,18 @@
+# Scalable profile on ONE host (several app containers, each with its own worker processes), or the starting point for several hosts.
+#   docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --scale app=3
+# NOT verified in the development environment (no Docker daemon there): try it on a staging host first.
+# What it does NOT give you: a single host is still a single point of failure. High availability needs at least two hosts, a replicated PostgreSQL (primary + replica with automatic failover,
+# e.g. Patroni or a managed service), a Redis with replication, and shared storage for uploaded files; see docs/OPERATIONS-RUNBOOK.md.
+services:
+  app:
+    ports: !reset []                  # replicas cannot share a host port; the studio gets its own container below
+    deploy: { replicas: 3 }
+    environment:
+      WORKERS: "${WORKERS:-2}"       # processes per container: containers x workers x (DB_POOL_MAX + 5) must stay below PostgreSQL's max_connections (400)
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 10s, timeout: 3s, retries: 3 }
+  studio:                              # the Licence Studio / Operations Center, reachable only through an SSH tunnel to the host's loopback; not in the load balancer
+    extends: { file: docker-compose.yml, service: app }
+    ports: ["127.0.0.1:3443:3443"]
+    environment: { WORKERS: "1" }
+  caddy:
+    volumes: [./Caddyfile.scale:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]

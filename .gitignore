@@ -1,1 +1,16 @@
+node_modules/
+.env
+*.log
+dist/
+coverage/
 dump.rdb
+server/shots/
+
+# build outputs and local data (large)
+installer/stage/
+installer/*.exe
+installer/*.zip
+server/shots/
+server/data/
+android/**/build/
+.gradle/
