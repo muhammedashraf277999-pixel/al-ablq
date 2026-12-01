@@ -48,4 +48,6 @@
     <string name="session_this">هذا الجهاز</string>
     <string name="session_signout">تسجيل خروج</string>
     <string name="sessions_signout_others">تسجيل الخروج من كل الأجهزة الأخرى</string>
+    <string name="terms_of_use">شروط الاستخدام</string>
+    <string name="pricing_page">الأسعار</string>
 </resources>

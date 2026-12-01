@@ -302,6 +302,8 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
         SessionsCard(vm)
         GlassCard(Modifier.fillMaxWidth()) {
             TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SERVER_URL + "/privacy"))) }) { Text(stringResource(R.string.privacy_policy)) }
+            TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SERVER_URL + "/terms"))) }) { Text(stringResource(R.string.terms_of_use)) }   // the pages show the newest text the platform owner published
+            TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SERVER_URL + "/pricing"))) }) { Text(stringResource(R.string.pricing_page)) }
             OutlinedButton(onClick = { vm.signOut() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }
         }
         GlassCard(Modifier.fillMaxWidth()) {
