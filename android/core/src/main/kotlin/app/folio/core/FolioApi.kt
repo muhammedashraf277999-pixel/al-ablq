@@ -48,6 +48,20 @@ class FolioApi(
         return LoginResult(User(u.str("id"), u.str("fullName"), u.str("email"), u["isOwner"]?.jsonPrimitive?.boolean ?: false), r.str("scope"))
     }
 
+    // ---------- fingerprint sign-in (a key kept in the phone's secure hardware; only its public half is sent to the server) ----------
+    suspend fun registerDeviceKey(publicKeyBase64: String, name: String): String =
+        call("POST", "/auth/device-key/register", buildJsonObject { put("publicKey", publicKeyBase64); put("name", name.take(80)) }).str("keyId")
+    /** Returns the one-time challenge id and the challenge text to be signed. */
+    suspend fun deviceKeyChallenge(tenant: String, keyId: String): Pair<String, String> {
+        val r = raw("POST", "/auth/device-key/challenge", buildJsonObject { put("tenant", tenant.trim().lowercase()); put("keyId", keyId) }, auth = false); return r.str("cid") to r.str("challenge")
+    }
+    suspend fun deviceKeyLogin(cid: String, keyId: String, signatureBase64: String): LoginResult {
+        val r = raw("POST", "/auth/device-key/login", buildJsonObject { put("cid", cid); put("keyId", keyId); put("signature", signatureBase64); put("deviceName", deviceName.take(60)) }, auth = false)
+        store.save(Tokens(r.str("accessToken"), r.str("refreshToken"), now() + r["expiresIn"]!!.jsonPrimitive.long * 1000))
+        val u = r["user"]!!.jsonObject
+        return LoginResult(User(u.str("id"), u.str("fullName"), u.str("email"), u["isOwner"]?.jsonPrimitive?.boolean ?: false), r.str("scope"))
+    }
+
     suspend fun logout() {
         val t = store.load()
         store.save(null) // the phone forgets first; revoking on the server is best-effort

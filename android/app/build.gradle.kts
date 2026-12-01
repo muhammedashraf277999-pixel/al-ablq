@@ -1,3 +1,4 @@
+import java.util.Properties
 plugins {
     id("com.android.application") version "8.11.1"
     kotlin("android") version "2.0.21"
@@ -17,6 +18,9 @@ android {
         buildConfigField("String", "SERVER_URL", "\"https://folio.example.com\"")  // CHANGE to your https address
         buildConfigField("Boolean", "ALLOW_INSECURE", "false")
     }
+    // Release signing: keystore.properties (storeFile, storePassword, keyAlias, keyPassword) sits next to settings.gradle.kts and is never committed. Without it the release build is left unsigned for Play App Signing.
+    val ks = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+    if (ks != null) signingConfigs.create("upload") { storeFile = file(ks.getProperty("storeFile")); storePassword = ks.getProperty("storePassword"); keyAlias = ks.getProperty("keyAlias"); keyPassword = ks.getProperty("keyPassword") }
     buildTypes {
         debug { buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:3000\""); buildConfigField("Boolean", "ALLOW_INSECURE", "true"); applicationIdSuffix = ".debug" }
         // Fast installable test build: not debuggable (so it starts and runs like a real release), signed with the debug key, http allowed for a LAN server.
@@ -28,7 +32,7 @@ android {
         release {
             isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // signingConfig: use Play App Signing; upload key kept OUT of the repository (see PLAY-CHECKLIST.md)
+            if (ks != null) signingConfig = signingConfigs.getByName("upload")   // else unsigned: Play App Signing (key kept OUT of the repository, see PLAY-CHECKLIST.md)
         }
     }
     buildFeatures { compose = true; buildConfig = true }

@@ -36,6 +36,15 @@ class FolioApiTest {
         a.login("acme", "s@x.test", "pw"); assertTrue("\"deviceToken\":\"D1\"" in s.takeRequest().body.readUtf8()); s.shutdown()
     }
 
+    @Test fun `fingerprint sign-in asks for a challenge, sends only the signature and stores the tokens`() = runBlocking {
+        val s = MockWebServer().apply { enqueue(MockResponse().setBody("{\"cid\":\"C1\",\"challenge\":\"CH\"}")); enqueue(MockResponse().setBody(loginOk)); start() }
+        val store = MemoryTokenStore(); val a = api(s, store)
+        assertEquals("C1" to "CH", a.deviceKeyChallenge(" Acme ", "KEY123456789012345"))
+        val c = s.takeRequest(); assertEquals("/api/auth/device-key/challenge", c.path); assertTrue("\"tenant\":\"acme\"" in c.body.readUtf8())
+        val r = a.deviceKeyLogin("C1", "KEY123456789012345", "SIG"); assertEquals("Sam", r.user.fullName); assertEquals("R1", store.load()!!.refresh)
+        val l = s.takeRequest(); assertEquals("/api/auth/device-key/login", l.path); val body = l.body.readUtf8(); assertTrue("\"signature\":\"SIG\"" in body && "password" !in body, body); s.shutdown()
+    }
+
     @Test fun `a 401 triggers one refresh and a retry with the new token`() = runBlocking {
         val seen = mutableListOf<String>()
         val s = MockWebServer().apply { dispatcher = object : Dispatcher() { override fun dispatch(r: RecordedRequest): MockResponse { seen += "${r.path}|${r.getHeader("Authorization")}"

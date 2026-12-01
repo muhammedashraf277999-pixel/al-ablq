@@ -60,14 +60,14 @@ import java.time.format.DateTimeFormatter
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)), tonalElevation = 0.dp
 ) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
 
-@Composable fun FolioRoot(vm: AppViewModel, onUnlock: () -> Unit) {
+@Composable fun FolioRoot(vm: AppViewModel, onUnlock: () -> Unit, onFingerprint: () -> Unit) {
     val gate by vm.gate.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(backdrop())) {
         LogoWatermark()
         Crossfade(gate, animationSpec = tween(450), label = "gate") { g ->
             when (g) {
                 Gate.Loading -> Splash()
-                Gate.SignedOut -> LoginScreen(vm)
+                Gate.SignedOut -> LoginScreen(vm, onFingerprint)
                 Gate.Locked -> if (vm.hasPin) PinLock(vm, onUnlock) else LockedScreen(onUnlock)
                 Gate.SignedIn -> MainScaffold(vm)
             }
@@ -108,7 +108,7 @@ private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onTex
     }
 }
 
-@Composable fun LoginScreen(vm: AppViewModel) {
+@Composable fun LoginScreen(vm: AppViewModel, onFingerprint: () -> Unit = {}) {
     var server by remember { mutableStateOf(vm.serverUrl) }; var configured by remember { mutableStateOf(vm.hasServer) }; var manual by remember { mutableStateOf(false) }
     var tenant by remember { mutableStateOf(vm.savedTenant) }; var email by remember { mutableStateOf(vm.savedEmail) }; var remMe by remember { mutableStateOf(vm.rememberMe) }; var pw by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }; var recovery by remember { mutableStateOf(false) }; var askCode by remember { mutableStateOf(false) }
@@ -123,6 +123,8 @@ private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onTex
         AppLogo(84.dp, Modifier.appear(0).pointerInput(Unit) { detectTapGestures(onLongPress = { manual = !manual }) }); Spacer(Modifier.height(12.dp))   // long-press the logo: type the address by hand
         Text(stringResource(R.string.app_name), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.appear(1)); Spacer(Modifier.height(22.dp))
         GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth().appear(2)) {
+            if (vm.hasFingerprintLogin) { Button(onClick = onFingerprint, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.fp_login)) }
+                Text(stringResource(R.string.fp_or), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterHorizontally)) }
             Text(if (configured) stringResource(R.string.connected_to, host) else stringResource(R.string.need_qr), fontSize = 13.sp, color = if (configured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(0.75f))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { scan() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_qr)) }
@@ -160,7 +162,7 @@ private enum class Tab(val label: Int, val icon: ImageVector) { Home(R.string.ho
                 Text((if (!on) stringResource(if (inLan) R.string.lan_banner else R.string.offline_banner) else "") + (if (pend > 0) (if (!on) " · " else "") + stringResource(R.string.pending_changes, pend) else ""), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
-        PinSuggest(vm)
+        PinSuggest(vm); FingerprintSuggest(vm)
         AnnouncementBanner(vm)
         AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
             when (t) { Tab.Home -> HomeScreen(vm); Tab.Projects -> ProjectsScreen(vm); Tab.Finance -> FinanceScreen(vm); Tab.Attendance -> AttendanceScreen(vm); Tab.Tasks -> TasksScreen(vm); Tab.More -> SettingsScreen(vm) }

@@ -51,4 +51,11 @@
     <string name="terms_of_use">شروط الاستخدام</string>
     <string name="pricing_page">الأسعار</string>
     <string name="license_generic_notice">النظام متوقف أو للقراءة فقط حالياً. تواصل مع مسؤول شركتك.</string>
+    <string name="fp_login">الدخول بالبصمة</string>
+    <string name="fp_or">أو بالبريد وكلمة المرور</string>
+    <string name="fp_suggest_title">تدخل ببصمتك؟</string>
+    <string name="fp_suggest_body">في المرة القادمة تدخل بلمسة واحدة بدل كتابة كلمة المرور. المفتاح يبقى داخل هاتفك ولا يمكن نسخه.</string>
+    <string name="fp_enable">تفعيل</string>
+    <string name="fp_enabled">تم تفعيل الدخول بالبصمة</string>
+    <string name="fp_invalid">تغيّرت البصمات على هذا الهاتف. ادخل بكلمة المرور وفعّل البصمة من جديد.</string>
 </resources>

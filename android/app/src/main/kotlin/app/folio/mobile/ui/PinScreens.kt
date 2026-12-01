@@ -92,3 +92,13 @@ import app.folio.mobile.security.PinResult
         confirmButton = { TextButton(onClick = { setup = true }) { Text(stringResource(R.string.pin_set)) } }, dismissButton = { TextButton(onClick = { vm.pinAsked = true; show = false }) { Text(stringResource(R.string.later)) } })
     if (setup) PinSetupDialog(onDone = { vm.setPin(it); vm.pinAsked = true; setup = false; show = false }, onCancel = { vm.pinAsked = true; setup = false; show = false })
 }
+
+/** Offered once after a password sign-in: the fingerprint then replaces typing the password. */
+@Composable fun FingerprintSuggest(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val can = remember { androidx.biometric.BiometricManager.from(ctx).canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS }
+    var show by remember { mutableStateOf(can && !vm.hasFingerprintLogin && !vm.fingerprintAsked) }
+    if (show) AlertDialog(onDismissRequest = { vm.fingerprintAsked = true; show = false }, title = { Text(stringResource(R.string.fp_suggest_title)) }, text = { Text(stringResource(R.string.fp_suggest_body)) },
+        confirmButton = { TextButton(onClick = { vm.enableFingerprint(); show = false }) { Text(stringResource(R.string.fp_enable)) } },
+        dismissButton = { TextButton(onClick = { vm.fingerprintAsked = true; show = false }) { Text(stringResource(R.string.later)) } })
+}

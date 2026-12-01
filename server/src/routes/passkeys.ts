@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
+import { createPublicKey, createVerify } from 'node:crypto';
 import { type Deps } from '../deps.js';
 import { HttpError, unauthorized, forbidden, notFound } from '../errors.js';
 import { parse, slug, uuid } from '../validators.js';
@@ -102,5 +103,52 @@ export async function passkeyRoutes(f: FastifyInstance, d: Deps, guard: Guard) {
     const access = await d.tokens.signAccess({ userId: row.id, tenantId, sid, scope });
     const csrf = setSessionCookies(d, reply, access, refresh, sid, REMEMBER_DAYS);
     return { user: { id: row.id, fullName: row.full_name, email: row.email, isOwner: row.is_owner }, scope, csrfToken: csrf };
+  });
+  // ---- Android: fingerprint sign-in with a key that lives in the phone's secure hardware ----
+  // The app creates an EC P-256 key that can only be used after a fingerprint / face check, registers its PUBLIC half once, and later signs a one-time challenge.
+  const DK = 'android-device';
+  const keyId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+  const message = (challenge: string, id: string) => Buffer.from(`muhandes-device-login:${challenge}:${id}`);
+  f.post('/auth/device-key/register', { preHandler: guard({ allowReadOnly: true }), ...lim }, async (req) => {
+    const a = req.auth!; const b = parse(z.object({ publicKey: z.string().max(400), name: z.string().trim().min(1).max(80).default('Phone') }).strict(), req.body);
+    const der = Buffer.from(b.publicKey, 'base64'); let ok = false;
+    try { const k = createPublicKey({ key: der, format: 'der', type: 'spki' }); ok = k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails?.namedCurve === 'prime256v1'; } catch { /* not a key */ }
+    if (!ok) throw new HttpError(400, 'BAD_PUBLIC_KEY');
+    const id = randomToken(16);
+    await d.db.withTenant(a.tenantId, async ({ trx }) => {
+      await sql`insert into passkeys (tenant_id, user_id, credential_id, public_key, counter, transports, rp_id, name) values (${a.tenantId}, ${a.userId}, ${id}, ${der}, 0, '{}', ${DK}, ${b.name})`.execute(trx);
+      await audit(trx, a.tenantId, { actorType: 'USER', actorId: a.userId, action: 'auth.device_key_added', after: { name: b.name }, ip: a.ip });
+    });
+    return { keyId: id };
+  });
+  f.post('/auth/device-key/challenge', lim, async (req) => {
+    const b = parse(z.object({ tenant: slug, keyId }).strict(), req.body);
+    const t = await pickTenant(d, req, b.tenant); if (!t || t.status !== 'ACTIVE') throw unauthorized('INVALID_CREDENTIALS');
+    const challenge = randomToken(32);
+    return { challenge, cid: await keep('dk', { challenge, tenantId: t.id, keyId: b.keyId }) };
+  });
+  f.post('/auth/device-key/login', lim, async (req) => {
+    const b = parse(z.object({ cid: z.string().max(100), keyId, signature: z.string().max(200), deviceName: z.string().trim().max(60).optional() }).strict(), req.body);
+    const invalid = () => unauthorized('INVALID_CREDENTIALS');
+    if (await d.loginGuard.ipBlocked(req.ip)) throw new HttpError(429, 'TOO_MANY_ATTEMPTS');
+    const st = await take('dk', b.cid); const tenantId = st.tenantId as string; if (st.keyId !== b.keyId) throw invalid();
+    const row = await d.db.withTenant(tenantId, async ({ trx }) => (await sql<any>`select p.id pid, p.public_key, p.created_at, u.tokens_valid_after, u.id, u.status, u.is_owner, u.full_name, u.email, u.email_verified_at, u.totp_enabled, r.requires_2fa
+      from passkeys p join users u on u.id = p.user_id left join roles r on r.id = u.role_id where p.credential_id = ${b.keyId} and p.rp_id = ${DK}`.execute(trx)).rows[0]);
+    const fail = async () => { await d.loginGuard.fail(tenantId, 'device-key', req.ip); throw invalid(); };
+    if (!row) return fail();
+    if (row.tokens_valid_after && new Date(row.created_at) < new Date(row.tokens_valid_after)) return fail();
+    let good = false; try { good = createVerify('SHA256').update(message(st.challenge, b.keyId)).verify({ key: createPublicKey({ key: row.public_key, format: 'der', type: 'spki' }) }, Buffer.from(b.signature, 'base64')); } catch { /* bad signature format */ }
+    if (!good) return fail();
+    if (!row.email_verified_at) throw forbidden('EMAIL_NOT_VERIFIED');
+    if (row.status === 'PENDING_APPROVAL') throw forbidden('PENDING_APPROVAL');
+    if (row.status !== 'ACTIVE') throw forbidden('ACCOUNT_DISABLED');
+    const sid = uuidv7(); const refresh = `${tenantId}.${randomToken(32)}`; const scope = scopeFor({ ...row, totp_enabled: true });
+    await d.db.withTenant(tenantId, async ({ trx }) => {
+      await sql`update passkeys set last_used_at = now() where id = ${row.pid}`.execute(trx);
+      await sql`insert into refresh_tokens (tenant_id, user_id, family_id, token_hash, expires_at, ip, user_agent, remember) values (${tenantId}, ${row.id}, ${sid}, ${sha256(refresh)}, now() + make_interval(days => ${REMEMBER_DAYS}), ${req.ip}, ${`app:${b.deviceName ?? 'android'}`}, true)`.execute(trx);
+      await audit(trx, tenantId, { actorType: 'USER', actorId: row.id, action: 'auth.login_device_key', ip: req.ip });
+    });
+    const access = await d.tokens.signAccess({ userId: row.id, tenantId, sid, scope });
+    return { user: { id: row.id, fullName: row.full_name, email: row.email, isOwner: row.is_owner }, scope, accessToken: access, refreshToken: refresh, expiresIn: 900 };
   });
 }

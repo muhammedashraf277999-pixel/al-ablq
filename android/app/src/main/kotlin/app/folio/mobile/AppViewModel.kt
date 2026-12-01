@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import app.folio.mobile.security.PinResult
 import app.folio.mobile.security.PinStore
+import app.folio.mobile.security.DeviceKey
 import android.net.ConnectivityManager
 import android.net.Network
 import kotlinx.coroutines.delay
@@ -37,6 +38,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val online = MutableStateFlow(true); val pending = MutableStateFlow(offline.outbox().size)
     /** true while the cloud is unreachable but the office computer answers on the local network; [lanEntries] are everyone's time entries it holds. */
     val lan = MutableStateFlow(false); val lanEntries = MutableStateFlow<List<LanTime>>(emptyList())
+    // ---- fingerprint sign-in ----
+    val hasFingerprintLogin: Boolean get() = prefs.getString("dk_id", null) != null && DeviceKey.exists()
+    var fingerprintAsked: Boolean get() = prefs.getBoolean("dk_asked", false); set(v) { prefs.edit().putBoolean("dk_asked", v).apply() }
+    /** Called after a normal sign-in: makes the key and registers its public half. */
+    fun enableFingerprint() = run {
+        val pub = DeviceKey.create(); val id = api.registerDeviceKey(pub, android.os.Build.MODEL ?: "Phone")
+        prefs.edit().putString("dk_id", id).putString("dk_tenant", prefs.getString("r_tenant", "")).apply(); fingerprintAsked = true; _message.value = R.string.fp_enabled
+    }
+    fun disableFingerprint() { DeviceKey.delete(); prefs.edit().remove("dk_id").apply() }
+    /** First half of a fingerprint sign-in: the server's challenge, plus the signer the fingerprint prompt must unlock. */
+    suspend fun fingerprintChallenge(): Triple<String, String, java.security.Signature>? {
+        val id = prefs.getString("dk_id", null) ?: return null; val tenant = prefs.getString("dk_tenant", "") ?: return null
+        val signer = DeviceKey.signer(); if (signer == null) { disableFingerprint(); _error.value = R.string.fp_invalid; return null }
+        val (cid, challenge) = try { api.deviceKeyChallenge(tenant, id) } catch (e: Exception) { _error.value = R.string.err_network; return null }
+        return Triple(cid, challenge, signer)
+    }
+    /** Second half: the fingerprint was accepted, so the signer can sign. */
+    fun fingerprintLogin(cid: String, challenge: String, signer: java.security.Signature) = run {
+        val id = prefs.getString("dk_id", null) ?: return@run
+        val r = api.deviceKeyLogin(cid, id, DeviceKey.sign(signer, challenge, id)); user.value = r.user
+        if (r.scope != "full") { api.logout(); _error.value = R.string.err_totp; return@run }
+        _gate.value = Gate.SignedIn; refresh()
+    }
     val hasPin: Boolean get() = pinStore.isSet
     fun setPin(pin: String) { pinStore.set(pin); prefs.edit().putBoolean("lock", true).apply() }
     fun clearPin() = pinStore.clear()
