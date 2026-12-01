@@ -1,6 +1,6 @@
-# Alablaq for Android
+# Muhandes Manager for Android
 
-Native Kotlin + Jetpack Compose app for the Alablaq server. Two Gradle modules:
+Native Kotlin + Jetpack Compose app for the Muhandes Manager server. Two Gradle modules:
 
 | Module | What | Built / tested where |
 |---|---|---|

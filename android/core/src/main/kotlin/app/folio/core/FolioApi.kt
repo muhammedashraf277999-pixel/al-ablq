@@ -13,7 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
 
 /**
- * Talks to the Alablaq server. Security rules enforced here:
+ * Talks to the Muhandes Manager server. Security rules enforced here:
  *  - HTTPS only (plain http is accepted only when [allowInsecure] is set, for local development).
  *  - Bearer access token on every call; one automatic refresh on 401, single-flight so parallel calls never rotate the token twice
  *    (a second use of a rotated refresh token would be treated by the server as theft and kill the session).
@@ -28,7 +28,7 @@ class FolioApi(
     allowInsecure: Boolean = false,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private val base = baseUrl.trimEnd('/').also { require(it.startsWith("https://") || (allowInsecure && it.startsWith("http://"))) { "Alablaq server must use https" } }.toHttpUrl()
+    private val base = baseUrl.trimEnd('/').also { require(it.startsWith("https://") || (allowInsecure && it.startsWith("http://"))) { "Muhandes Manager server must use https" } }.toHttpUrl()
     private val refreshLock = Mutex()
     private val jsonType = "application/json".toMediaType()
     private val lenient = Json { ignoreUnknownKeys = true }

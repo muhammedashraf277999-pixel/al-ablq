@@ -17,13 +17,13 @@ class ConnectTest {
         assertNull(normalizeServerUrl("ftp://x.com", true))
     }
     @Test fun connectCodeFillsServerAndCompany() {
-        assertEquals("https://a.example.com" to "acme-co", parseConnectCode("alablaq://connect?server=https%3A%2F%2Fa.example.com&company=Acme-Co", false))
+        assertEquals("https://a.example.com" to "acme-co", parseConnectCode("muhandes://connect?server=https%3A%2F%2Fa.example.com&company=Acme-Co", false))
         assertEquals("https://a.example.com" to null, parseConnectCode("https://a.example.com", false))
     }
     @Test fun connectCodeRejectsBadInput() {
-        assertNull(parseConnectCode("alablaq://connect?company=acme", false))
-        assertNull(parseConnectCode("alablaq://connect?server=http%3A%2F%2Fevil.test", false))
+        assertNull(parseConnectCode("muhandes://connect?company=acme", false))
+        assertNull(parseConnectCode("muhandes://connect?server=http%3A%2F%2Fevil.test", false))
         assertNull(parseConnectCode("x".repeat(700), true))
-        assertEquals("https://a.example.com" to null, parseConnectCode("alablaq://connect?server=https%3A%2F%2Fa.example.com&company=a%20b%3Bdrop", false)) // junk company is ignored, not trusted
+        assertEquals("https://a.example.com" to null, parseConnectCode("muhandes://connect?server=https%3A%2F%2Fa.example.com&company=a%20b%3Bdrop", false)) // junk company is ignored, not trusted
     }
 }

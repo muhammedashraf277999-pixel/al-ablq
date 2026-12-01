@@ -80,7 +80,7 @@ import java.time.format.DateTimeFormatter
     val sc = remember { Animatable(0.6f) }; LaunchedEffect(Unit) { sc.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 200f)) }
     val pulse by rememberInfiniteTransition(label = "p").animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "a")
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        AlablaqLogo(104.dp, Modifier.graphicsLayer { scaleX = sc.value; scaleY = sc.value })
+        AppLogo(104.dp, Modifier.graphicsLayer { scaleX = sc.value; scaleY = sc.value })
         Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.app_name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.alpha(pulse))
     }
 }
@@ -94,7 +94,7 @@ import java.time.format.DateTimeFormatter
     }
 }
 
-/** Reads a connection code from a picked file: a screenshot or photo of the QR code, or a text file holding the alablaq:// link. */
+/** Reads a connection code from a picked file: a screenshot or photo of the QR code, or a text file holding the muhandes:// link. */
 private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onText: (String) -> Unit, onFail: () -> Unit) {
     val type = ctx.contentResolver.getType(uri).orEmpty()
     if (type.startsWith("image/")) {
@@ -120,7 +120,7 @@ private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onTex
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importCode(ctx, uri, { apply(it) }, { vm.fail(R.string.err_qr) }) }
     val host = runCatching { java.net.URI(server).authority }.getOrNull() ?: server
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        AlablaqLogo(84.dp, Modifier.appear(0).pointerInput(Unit) { detectTapGestures(onLongPress = { manual = !manual }) }); Spacer(Modifier.height(12.dp))   // long-press the logo: type the address by hand
+        AppLogo(84.dp, Modifier.appear(0).pointerInput(Unit) { detectTapGestures(onLongPress = { manual = !manual }) }); Spacer(Modifier.height(12.dp))   // long-press the logo: type the address by hand
         Text(stringResource(R.string.app_name), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.appear(1)); Spacer(Modifier.height(22.dp))
         GlassCard(Modifier.widthIn(max = 460.dp).fillMaxWidth().appear(2)) {
             Text(if (configured) stringResource(R.string.connected_to, host) else stringResource(R.string.need_qr), fontSize = 13.sp, color = if (configured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(0.75f))

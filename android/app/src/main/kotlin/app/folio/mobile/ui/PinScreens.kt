@@ -53,7 +53,7 @@ import app.folio.mobile.security.PinResult
 @Composable fun PinLock(vm: AppViewModel, onBiometric: () -> Unit) {
     var msg by remember { mutableStateOf<String?>(null) }; var shake by remember { mutableStateOf(0) }; val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        AlablaqLogo(72.dp, Modifier.appear(0)); Spacer(Modifier.height(18.dp))
+        AppLogo(72.dp, Modifier.appear(0)); Spacer(Modifier.height(18.dp))
         PinPad(stringResource(R.string.pin_enter), vm.pinLength, msg, shake, Unit, onComplete = { p ->
             when (val r = vm.checkPin(p)) { is PinResult.Wrong -> { msg = ctx.getString(R.string.pin_wrong, r.left); shake++ }; is PinResult.Locked -> { msg = ctx.getString(R.string.pin_locked, r.seconds.toInt()); shake++ }; else -> {} } },
             extra = { IconButton(onClick = onBiometric) { Icon(Icons.Outlined.Fingerprint, stringResource(R.string.unlock), Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } })
