@@ -137,4 +137,9 @@ class FolioApiTest {
         val a = api(s, MemoryTokenStore(Tokens("A1", "R1", 0)))
         assertEquals("err_6a8c60dbe383", assertFailsWith<ApiException> { a.dashboard() }.errorId); assertNull(assertFailsWith<ApiException> { a.dashboard() }.errorId); s.shutdown()
     }
+
+    @Test fun `a person without the licence permission gets no plan details and the app still reads them as empty`() = runBlocking {
+        val s = MockWebServer().apply { enqueue(MockResponse().setBody("""{"user":{"id":"u","fullName":"A","email":"a@b.co","isOwner":false},"usage":null,"license":{"state":"ACTIVE","planName":null,"maxUsers":0,"daysLeft":null,"expiresAt":null,"readOnlyUntil":null,"features":{}},"system":{"announcement":null,"maintenance":{"on":false}}}""")); start() }
+        val w = api(s, MemoryTokenStore(Tokens("A1", "R1", 0))).workspace(); assertNull(w.planName); assertEquals(0, w.seatsUsed); assertEquals("ACTIVE", w.state); s.shutdown()
+    }
 }

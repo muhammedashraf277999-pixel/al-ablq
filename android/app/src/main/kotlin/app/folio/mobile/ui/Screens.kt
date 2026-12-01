@@ -207,7 +207,10 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
             LiveClock(vm.clock24)
         } }
         item { LanCard(vm) }
-        item { val w by vm.workspace.collectAsStateWithLifecycle(); w?.let { WorkspaceCard(it) } }
+        item { val w by vm.workspace.collectAsStateWithLifecycle()
+            // plan, seats and dates are shown only when the server sent them (owner and people with the licence permission); everyone else sees just a notice when the system is paused
+            w?.takeIf { it.planName != null }?.let { WorkspaceCard(it) }
+            w?.takeIf { it.planName == null && (it.state == "READ_ONLY" || it.state == "LOCKED") }?.let { GlassCard(Modifier.fillMaxWidth()) { Text(stringResource(R.string.license_generic_notice)) } } }
         item { Text(stringResource(R.string.today), fontWeight = FontWeight.SemiBold, fontSize = 18.sp) }
         item { Row(Modifier.appear(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Stat(Modifier.weight(1f), stringResource(R.string.tasks_due), dueToday.toString() + if (late > 0) " (+$late)" else "", late > 0)

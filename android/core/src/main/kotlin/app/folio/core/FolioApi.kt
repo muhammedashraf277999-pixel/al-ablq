@@ -75,7 +75,7 @@ class FolioApi(
     }
     /** Plan, licence state and seat usage of the company, plus the developer's announcement / maintenance flag (same data the web sidebar shows). */
     suspend fun workspace(): Workspace { val m = me(); val l = m["license"]!!.jsonObject; val sys = m["system"]?.jsonObject
-        return Workspace(l["planName"]?.jsonPrimitive?.contentOrNull, l.str("state"), m["usage"]?.jsonObject?.get("seats")?.jsonPrimitive?.intOrNull ?: 0, l["maxUsers"]?.jsonPrimitive?.intOrNull ?: 0, l["daysLeft"]?.jsonPrimitive?.intOrNull,
+        return Workspace(l["planName"]?.jsonPrimitive?.contentOrNull, l.str("state"), (m["usage"] as? JsonObject)?.get("seats")?.jsonPrimitive?.intOrNull ?: 0, l["maxUsers"]?.jsonPrimitive?.intOrNull ?: 0, l["daysLeft"]?.jsonPrimitive?.intOrNull,
             sys?.get("announcement")?.takeIf { it !is JsonNull }?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull, sys?.get("maintenance")?.jsonObject?.get("on")?.jsonPrimitive?.booleanOrNull == true) }
 
     /** Companies linked to this person (company switcher). */

@@ -50,4 +50,5 @@
     <string name="sessions_signout_others">Sign out of all other devices</string>
     <string name="terms_of_use">Terms of use</string>
     <string name="pricing_page">Pricing</string>
+    <string name="license_generic_notice">The system is paused or read-only for now. Contact your company administrator.</string>
 </resources>
