@@ -39,4 +39,13 @@
     <string name="current_company">Current</string>
     <string name="switch_btn">Switch</string>
     <string name="err_switch_2fa">Turn on two-step verification on this account first: the other company account is protected by it.</string>
+    <string name="err_too_many">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="err_busy">The system is busy right now. Try again in a moment.</string>
+    <string name="err_maintenance">The system is under maintenance. You can read, but changes are paused for now.</string>
+    <string name="err_ref">Reference: %1$s</string>
+    <string name="ack_btn">I understand</string>
+    <string name="sessions_title">Signed-in devices</string>
+    <string name="session_this">This device</string>
+    <string name="session_signout">Sign out</string>
+    <string name="sessions_signout_others">Sign out of all other devices</string>
 </resources>

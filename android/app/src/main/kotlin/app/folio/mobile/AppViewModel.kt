@@ -48,6 +48,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow(false); val busy = _busy.asStateFlow()
     private val _error = MutableStateFlow<Int?>(null); val error = _error.asStateFlow()     // string resource id, never raw server text
     private val _message = MutableStateFlow<Int?>(null); val message = _message.asStateFlow()
+    /** Announcements from the platform owner that must be acknowledged, and this person's signed-in devices (Settings). */
+    val announcements = MutableStateFlow<List<Announcement>>(emptyList()); val sessions = MutableStateFlow<List<DeviceSession>>(emptyList())
+    private val _errorRef = MutableStateFlow<String?>(null); val errorRef = _errorRef.asStateFlow()   // support reference of a server error (err_xxxx), shown next to the message
     val dashboard = MutableStateFlow<Json?>(null); val projects = MutableStateFlow<List<Project>>(emptyList()); val tasks = MutableStateFlow<List<TaskItem>>(emptyList())
     val attendance = MutableStateFlow<AttendanceState?>(null); val user = MutableStateFlow<User?>(null)
     val companies = MutableStateFlow<List<Company>>(emptyList()); val needCode = MutableStateFlow<String?>(null); val workspace = MutableStateFlow<Workspace?>(null); val canFinance = MutableStateFlow(false); val finance = MutableStateFlow<List<FinanceKpis>>(emptyList()); val receivables = MutableStateFlow<Map<String, Long>>(emptyMap()); val quotes = MutableStateFlow<List<Quote>>(emptyList())
@@ -67,20 +70,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (min > BuildConfig.VERSION_CODE) { _error.value = R.string.err_update; _gate.value = Gate.SignedOut }
     } }
 
-    fun clearError() { _error.value = null }; fun clearMessage() { _message.value = null }
+    fun clearError() { _error.value = null; _errorRef.value = null }; fun clearMessage() { _message.value = null }
     fun lock() { if (lockEnabled && _gate.value == Gate.SignedIn) _gate.value = Gate.Locked }
     fun unlocked() { _gate.value = Gate.SignedIn; refresh() }
 
-    private fun run(block: suspend () -> Unit) { viewModelScope.launch { _busy.value = true; _error.value = null
-        try { block() } catch (e: SessionExpiredException) { wipe() } catch (e: ApiException) { _error.value = messageFor(e.code) } catch (e: IOException) { _error.value = R.string.err_network } catch (e: Exception) { _error.value = R.string.err_generic }
+    private fun run(block: suspend () -> Unit) { viewModelScope.launch { _busy.value = true; _error.value = null; _errorRef.value = null
+        try { block() } catch (e: SessionExpiredException) { wipe() } catch (e: ApiException) { _error.value = messageFor(e.code); _errorRef.value = e.errorId } catch (e: IOException) { _error.value = R.string.err_network } catch (e: Exception) { _error.value = R.string.err_generic }
         finally { _busy.value = false } } }
 
     private fun messageFor(code: String) = when (code) {
         "INVALID_CREDENTIALS" -> R.string.err_credentials; "TOTP_REQUIRED" -> R.string.err_totp; "PENDING_APPROVAL" -> R.string.err_pending
         "LICENSE_LOCKED", "LICENSE_READ_ONLY", "TENANT_SUSPENDED" -> R.string.err_license; "OUTSIDE_WORK_AREA" -> R.string.err_outside; "LOCATION_REQUIRED", "LOW_ACCURACY" -> R.string.err_location
+        "TOO_MANY_ATTEMPTS", "TOO_MANY_REQUESTS" -> R.string.err_too_many; "TENANT_BUSY", "SERVER_BUSY" -> R.string.err_busy; "MAINTENANCE" -> R.string.err_maintenance
         "OWNER_CANNOT_DELETE" -> R.string.owner_cannot_delete; "SWITCH_NEEDS_2FA" -> R.string.err_switch_2fa; else -> R.string.err_generic }
 
-    private fun wipe() { offline.clearLan(); lan.value = false; lanEntries.value = emptyList(); companies.value = emptyList(); needCode.value = null; workspace.value = null; canFinance.value = false; finance.value = emptyList(); receivables.value = emptyMap(); quotes.value = emptyList(); dashboard.value = null; projects.value = emptyList(); tasks.value = emptyList(); attendance.value = null; user.value = null; _gate.value = Gate.SignedOut }
+    private fun wipe() { announcements.value = emptyList(); sessions.value = emptyList(); offline.clearLan(); lan.value = false; lanEntries.value = emptyList(); companies.value = emptyList(); needCode.value = null; workspace.value = null; canFinance.value = false; finance.value = emptyList(); receivables.value = emptyMap(); quotes.value = emptyList(); dashboard.value = null; projects.value = emptyList(); tasks.value = emptyList(); attendance.value = null; user.value = null; _gate.value = Gate.SignedOut }
 
     // "Remember me" keeps only the company code and e-mail on this phone for the next sign-in. The password is never stored.
     val rememberMe: Boolean get() = prefs.getBoolean("remember", true)
@@ -134,6 +138,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             flushOutbox()
             dashboard.value = api.dashboard(); tasks.value = api.tasks(); projects.value = api.projects(); attendance.value = api.attendance()
             companies.value = api.companies(); workspace.value = api.workspace(); canFinance.value = api.canSeeFinance()
+            announcements.value = runCatching { api.pendingAnnouncements() }.getOrDefault(emptyList())   // never blocks the rest of the refresh
             if (canFinance.value) { val d = LocalDate.now(); finance.value = api.financeSummary(d.withDayOfMonth(1).toString(), d.withDayOfMonth(d.lengthOfMonth()).toString()); receivables.value = api.receivables(); quotes.value = api.quotes() }
             online.value = true; lan.value = false; offline.saveCache(Cache(dashboard.value, projects.value, tasks.value, user.value))
             runCatching { refreshLanGrant() }
@@ -152,6 +157,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clock(inOut: Boolean, fix: GeoFix?) = run { if (inOut) api.clockIn(fix) else api.clockOut(fix); attendance.value = api.attendance() }
     fun switchCompany(id: String, totp: String?) = run { try { api.switchCompany(id, totp); needCode.value = null; refresh() } catch (e: ApiException) { if (e.code == "TOTP_REQUIRED") needCode.value = id else throw e } }
     fun dismissCode() { needCode.value = null }
+    fun ack(id: String) = run { api.ackAnnouncement(id); announcements.value = announcements.value.filter { it.id != id } }
+    fun loadSessions() = run { sessions.value = api.sessions() }
+    fun revokeSession(id: String) = run { api.revokeSession(id); sessions.value = api.sessions() }
+    fun revokeOtherSessions() = run { api.revokeOtherSessions(); sessions.value = api.sessions() }
     fun signOut() = viewModelScope.launch { api.logout(); wipe() }
     fun deleteAccount(password: String) = run { api.deleteAccount(password); wipe() }
 }

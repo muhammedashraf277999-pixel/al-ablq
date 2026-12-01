@@ -39,4 +39,13 @@
     <string name="current_company">الحالية</string>
     <string name="switch_btn">تبديل</string>
     <string name="err_switch_2fa">فعّل المصادقة الثنائية في هذا الحساب أولاً: حساب الشركة الأخرى محميّ بها.</string>
+    <string name="err_too_many">محاولات كثيرة. انتظر بضع دقائق ثم حاول مجدداً.</string>
+    <string name="err_busy">النظام مزدحم الآن. حاول بعد لحظات.</string>
+    <string name="err_maintenance">النظام تحت الصيانة. يمكنك القراءة لكن التعديلات متوقفة مؤقتاً.</string>
+    <string name="err_ref">المرجع: %1$s</string>
+    <string name="ack_btn">فهمت</string>
+    <string name="sessions_title">الأجهزة المسجّلة</string>
+    <string name="session_this">هذا الجهاز</string>
+    <string name="session_signout">تسجيل خروج</string>
+    <string name="sessions_signout_others">تسجيل الخروج من كل الأجهزة الأخرى</string>
 </resources>

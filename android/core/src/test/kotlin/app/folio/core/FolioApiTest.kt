@@ -121,4 +121,20 @@ class FolioApiTest {
         assertEquals("TOTP_REQUIRED", assertFailsWith<ApiException> { a.switchCompany("t2") }.code); assertEquals("R1", store.load()!!.refresh)
         a.switchCompany("t2", "123456"); assertEquals("R9", store.load()!!.refresh); s.takeRequest(); s.takeRequest(); assertTrue("\"totp\":\"123456\"" in s.takeRequest().body.readUtf8()); s.shutdown()
     }
+
+    @Test fun `announcements to acknowledge, and device sessions, use the right endpoints`() = runBlocking {
+        val s = MockWebServer().apply {
+            enqueue(MockResponse().setBody("""{"announcements":[{"id":"a1","title":"Planned maintenance","body":"Tonight 02:00","status":"SENT"}]}""")); enqueue(MockResponse().setBody("""{"id":"a1","status":"ACKNOWLEDGED"}"""))
+            enqueue(MockResponse().setBody("""{"sessions":[{"id":"s1","device":"Pixel 8","ip":"10.0.0.2","lastUsedAt":"2026-12-01T10:00:00Z","current":true},{"id":"s2","device":"Browser","ip":null,"lastUsedAt":null,"current":false}]}""")); enqueue(MockResponse().setBody("{}")); enqueue(MockResponse().setBody("{}")); start() }
+        val a = api(s, MemoryTokenStore(Tokens("A1", "R1", 0)))
+        assertEquals(listOf(Announcement("a1", "Planned maintenance", "Tonight 02:00")), a.pendingAnnouncements()); a.ackAnnouncement("a1")
+        assertEquals(listOf(true, false), a.sessions().map { it.current }); a.revokeSession("s2"); a.revokeOtherSessions()
+        assertEquals(listOf("GET /api/announcements/pending", "POST /api/announcements/a1/ack", "GET /api/me/sessions", "DELETE /api/me/sessions/s2", "POST /api/me/sessions/revoke-others"), (1..5).map { s.takeRequest().let { r -> "${r.method} ${r.path}" } }); s.shutdown()
+    }
+
+    @Test fun `a server error keeps only a well-formed reference id for support`() = runBlocking {
+        val s = MockWebServer().apply { enqueue(MockResponse().setResponseCode(500).setBody("""{"error":{"code":"INTERNAL","errorId":"err_6a8c60dbe383"}}""")); enqueue(MockResponse().setResponseCode(500).setBody("""{"error":{"code":"INTERNAL","errorId":"<script>alert(1)</script>"}}""")); start() }
+        val a = api(s, MemoryTokenStore(Tokens("A1", "R1", 0)))
+        assertEquals("err_6a8c60dbe383", assertFailsWith<ApiException> { a.dashboard() }.errorId); assertNull(assertFailsWith<ApiException> { a.dashboard() }.errorId); s.shutdown()
+    }
 }

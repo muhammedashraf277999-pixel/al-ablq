@@ -147,10 +147,10 @@ private fun importCode(ctx: android.content.Context, uri: android.net.Uri, onTex
 private enum class Tab(val label: Int, val icon: ImageVector) { Home(R.string.home, Icons.Outlined.Home), Projects(R.string.projects, Icons.Outlined.Folder), Finance(R.string.finance, Icons.Outlined.AccountBalanceWallet), Attendance(R.string.attendance, Icons.Outlined.Place), Tasks(R.string.tasks, Icons.Outlined.TaskAlt), More(R.string.more, Icons.Outlined.Settings) }
 
 @Composable fun MainScaffold(vm: AppViewModel) {
-    var tab by remember { mutableStateOf(Tab.Home) }; val snack = remember { SnackbarHostState() }; val msg by vm.message.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle()
+    var tab by remember { mutableStateOf(Tab.Home) }; val snack = remember { SnackbarHostState() }; val msg by vm.message.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val errRef by vm.errorRef.collectAsStateWithLifecycle()
     val ctx = LocalContext.current; val canFin by vm.canFinance.collectAsStateWithLifecycle()
     LaunchedEffect(msg) { msg?.let { snack.showSnackbar(ctx.getString(it)); vm.clearMessage() } }
-    LaunchedEffect(err) { err?.let { snack.showSnackbar(ctx.getString(it)); vm.clearError() } }
+    LaunchedEffect(err) { err?.let { snack.showSnackbar(ctx.getString(it) + (errRef?.let { r -> " (" + ctx.getString(R.string.err_ref, r) + ")" } ?: "")); vm.clearError() } }
     Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snack) }, bottomBar = {
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) { Tab.values().filter { it != Tab.Finance || canFin }.forEach { t -> NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) }) } }
     }) { pad -> Column(Modifier.padding(pad).fillMaxSize()) {
@@ -161,10 +161,37 @@ private enum class Tab(val label: Int, val icon: ImageVector) { Home(R.string.ho
             }
         }
         PinSuggest(vm)
+        AnnouncementBanner(vm)
         AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
             when (t) { Tab.Home -> HomeScreen(vm); Tab.Projects -> ProjectsScreen(vm); Tab.Finance -> FinanceScreen(vm); Tab.Attendance -> AttendanceScreen(vm); Tab.Tasks -> TasksScreen(vm); Tab.More -> SettingsScreen(vm) }
         }
     } }
+}
+
+/** A notice from the platform owner (maintenance, update...) that asks for an "I understand"; shown on every tab until it is pressed. */
+@Composable fun AnnouncementBanner(vm: AppViewModel) {
+    val list by vm.announcements.collectAsStateWithLifecycle()
+    list.firstOrNull()?.let { a ->
+        Surface(Modifier.fillMaxWidth().statusBarsPadding(), color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(a.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); if (a.body.isNotBlank()) Text(a.body, fontSize = 13.sp)
+                TextButton(onClick = { vm.ack(a.id) }) { Text(stringResource(R.string.ack_btn)) }
+            }
+        }
+    }
+}
+
+/** The devices signed in as this person, with a way to sign any of them out (a lost phone, a shared computer). */
+@Composable fun SessionsCard(vm: AppViewModel) {
+    val list by vm.sessions.collectAsStateWithLifecycle(); LaunchedEffect(Unit) { vm.loadSessions() }
+    if (list.isEmpty()) return
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.sessions_title), fontWeight = FontWeight.SemiBold)
+        list.forEach { s -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(s.device.ifBlank { "—" }); Text(listOfNotNull(s.ip, s.lastUsedAt?.take(16)?.replace('T', ' ')).joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.6f)) }
+            if (s.current) Text(stringResource(R.string.session_this), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) else OutlinedButton(onClick = { vm.revokeSession(s.id) }) { Text(stringResource(R.string.session_signout)) } } }
+        if (list.size > 1) TextButton(onClick = { vm.revokeOtherSessions() }) { Text(stringResource(R.string.sessions_signout_others)) }
+    }
 }
 
 private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull ?: 0
@@ -272,6 +299,7 @@ private fun JsonObject?.int(k: String) = this?.get(k)?.jsonPrimitive?.intOrNull 
         needCode?.let { id -> var code by remember { mutableStateOf("") }
             AlertDialog(onDismissRequest = { vm.dismissCode() }, title = { Text(stringResource(R.string.totp)) }, text = { OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)) },
                 confirmButton = { TextButton(enabled = code.length == 6, onClick = { vm.switchCompany(id, code) }) { Text(stringResource(R.string.switch_btn)) } }, dismissButton = { TextButton(onClick = { vm.dismissCode() }) { Text(stringResource(R.string.cancel)) } }) }
+        SessionsCard(vm)
         GlassCard(Modifier.fillMaxWidth()) {
             TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SERVER_URL + "/privacy"))) }) { Text(stringResource(R.string.privacy_policy)) }
             OutlinedButton(onClick = { vm.signOut() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }

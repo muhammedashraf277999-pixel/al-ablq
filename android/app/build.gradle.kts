@@ -11,8 +11,8 @@ android {
         applicationId = "app.folio.mobile" // CHANGE to your own reverse-domain id before the first upload: it can never change afterwards
         minSdk = 26                        // Android 8.0: Keystore AES-GCM, adaptive icons, notification channels
         targetSdk = 36
-        versionCode = 1                    // must increase with every upload
-        versionName = "1.0.0"
+        versionCode = 2                    // must increase with every upload
+        versionName = "1.1.0"
         // The server address is baked in per build type, never typed by users. Debug may use the emulator's http://10.0.2.2.
         buildConfigField("String", "SERVER_URL", "\"https://folio.example.com\"")  // CHANGE to your https address
         buildConfigField("Boolean", "ALLOW_INSECURE", "false")

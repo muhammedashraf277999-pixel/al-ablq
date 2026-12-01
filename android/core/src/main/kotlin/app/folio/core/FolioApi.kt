@@ -112,6 +112,13 @@ class FolioApi(
     // ---------- office computer (Master Node) ----------
     suspend fun lanNodes(): List<LanNode> = call("GET", "/lan/nodes")["nodes"]?.jsonArray.orEmpty().map { it.jsonObject }.map { LanNode(it.str("id"), it.str("name"), it.str("url"), it.str("certSha256")) }
     suspend fun lanGrant(nodeId: String): LanGrant { val r = call("POST", "/auth/lan-grant", buildJsonObject { put("nodeId", nodeId) }); return LanGrant(r.str("grant"), java.time.Instant.parse(r.str("expiresAt")).toEpochMilli()) }
+    // ---------- announcements and devices ----------
+    /** Announcements the platform owner asked everyone to acknowledge. Reading them is tracked by the notification list; this is the "I understand" step. */
+    suspend fun pendingAnnouncements(): List<Announcement> = call("GET", "/announcements/pending")["announcements"]?.jsonArray.orEmpty().map { it.jsonObject }.map { Announcement(it.str("id"), it.str("title"), it["body"]?.jsonPrimitive?.contentOrNull ?: "") }
+    suspend fun ackAnnouncement(id: String) { call("POST", "/announcements/$id/ack") }
+    suspend fun sessions(): List<DeviceSession> = call("GET", "/me/sessions")["sessions"]?.jsonArray.orEmpty().map { it.jsonObject }.map { DeviceSession(it.str("id"), it["device"]?.jsonPrimitive?.contentOrNull ?: "", it["ip"]?.jsonPrimitive?.contentOrNull, it["lastUsedAt"]?.jsonPrimitive?.contentOrNull, it["current"]?.jsonPrimitive?.booleanOrNull == true) }
+    suspend fun revokeSession(id: String) { call("DELETE", "/me/sessions/$id") }
+    suspend fun revokeOtherSessions() { call("POST", "/me/sessions/revoke-others") }
     suspend fun appConfig(): Json = raw("GET", "/public/app-config", null, auth = false)
 
     private fun geoBody(f: GeoFix?) = buildJsonObject { if (f != null) put("location", buildJsonObject { put("lat", f.lat); put("lng", f.lng); put("accuracyM", f.accuracyM) }) }
@@ -148,7 +155,7 @@ class FolioApi(
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
                 val err = runCatching { lenient.parseToJsonElement(text).jsonObject["error"]?.jsonObject }.getOrNull()
-                throw ApiException(resp.code, err?.get("code")?.jsonPrimitive?.contentOrNull ?: "HTTP_${resp.code}", err?.get("message")?.jsonPrimitive?.contentOrNull)
+                throw ApiException(resp.code, err?.get("code")?.jsonPrimitive?.contentOrNull ?: "HTTP_${resp.code}", err?.get("message")?.jsonPrimitive?.contentOrNull, err?.get("errorId")?.jsonPrimitive?.contentOrNull?.takeIf { Regex("^err_[0-9a-f]{6,32}$").matches(it) })   // only a well-formed reference is kept
             }
             if (text.isBlank()) JsonObject(emptyMap()) else lenient.parseToJsonElement(text).jsonObject
         }

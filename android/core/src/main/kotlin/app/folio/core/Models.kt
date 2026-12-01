@@ -17,7 +17,7 @@ class MemoryTokenStore(private var t: Tokens? = null) : TokenStore {
     override fun loadDevice() = device; override fun saveDevice(t: String?) { device = t }
 }
 
-class ApiException(val status: Int, val code: String, message: String? = null) : Exception(message ?: code)
+class ApiException(val status: Int, val code: String, message: String? = null, val errorId: String? = null) : Exception(message ?: code)
 /** The refresh token is dead (revoked, expired or reused): the user must sign in again. */
 class SessionExpiredException : Exception("SESSION_EXPIRED")
 
@@ -33,3 +33,7 @@ data class FinanceKpis(val currency: String, val revenueMinor: Long, val otherIn
 data class Quote(val id: String, val number: String, val clientName: String, val status: String, val currency: String, val totalMinor: Long)
 data class Workspace(val planName: String?, val state: String, val seatsUsed: Int, val maxSeats: Int, val daysLeft: Int?, val announcement: String?, val maintenance: Boolean)
 data class Company(val tenantId: String, val slug: String, val name: String, val role: String, val current: Boolean)
+/** An announcement from the platform owner that must be acknowledged ("I understand"). */
+data class Announcement(val id: String, val title: String, val body: String)
+/** One signed-in device/browser of this person; [current] is the one making the request. */
+data class DeviceSession(val id: String, val device: String, val ip: String?, val lastUsedAt: String?, val current: Boolean)
